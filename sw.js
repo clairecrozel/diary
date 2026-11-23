@@ -1,0 +1,37 @@
+// Offline support. Serves the app from the phone's cache, then quietly fetches
+// any newer version in the background so the next launch is up to date.
+const CACHE = 'diary-v1';
+const ASSETS = [
+  './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.webmanifest',
+  'MrsSaintDelafield.woff2', 'Allison.woff2', 'Jost.woff2',
+  'brush-1.svg', 'brush-2.svg', 'brush-3.svg',
+  'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(req, { ignoreSearch: true })
+      || (req.mode === 'navigate' ? await cache.match('index.html') : undefined);
+    const fresh = fetch(req).then((res) => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }).catch(() => undefined);
+    if (cached) { e.waitUntil(fresh); return cached; }
+    return (await fresh) || new Response('Offline', { status: 503 });
+  })());
+});

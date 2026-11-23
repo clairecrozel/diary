@@ -1,0 +1,764 @@
+import * as db from './db.js';
+
+/* ================= helpers ================= */
+const $ = (sel, el = document) => el.querySelector(sel);
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const monthKey = (y, m) => `${y}-${pad(m + 1)}`;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const fmtShort = (s) => parseYmd(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtLong = (s) => parseYmd(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const ICON = {
+  left: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  camera: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+};
+
+// Pastel watercolour palette (first six match the paper tracker).
+const PALETTE = [
+  { name: 'blush', c: '#f2a0ae' }, { name: 'peach', c: '#f6b07e' }, { name: 'aqua', c: '#8fd3d1' },
+  { name: 'lilac', c: '#b9a2e3' }, { name: 'butter', c: '#f4d662' }, { name: 'mint', c: '#9fd59a' },
+  { name: 'sky', c: '#94c4ec' }, { name: 'rose', c: '#e88a9e' }, { name: 'sage', c: '#c2cf8f' }, { name: 'sand', c: '#e6bf94' },
+];
+
+// Letter tiles: each letter sits on a little tile with its point value.
+const POINTS = { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10 };
+function tiles(text, cls = '') {
+  const words = String(text || '').trim().toLocaleUpperCase('en').split(/\s+/).filter(Boolean);
+  const tile = (ch) => {
+    const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const pts = POINTS[base];
+    return `<span class="tile">${esc(ch)}${pts ? `<sub>${pts}</sub>` : ''}</span>`;
+  };
+  return `<span class="tiles ${cls}" role="img" aria-label="${esc(text)}">${words
+    .map((w) => `<span class="word" aria-hidden="true">${[...w].map(tile).join('')}</span>`)
+    .join('')}</span>`;
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.append(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+}
+
+/* ================= state ================= */
+const S = { habits: [], checks: new Map(), journal: [], books: [], toread: [], meta: {} };
+const now = new Date();
+const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read' };
+const TABS = ['habits', 'journal', 'books', 'backup'];
+
+async function load() {
+  const [habits, checks, journal, books, toread, meta] = await Promise.all(
+    ['habits', 'checks', 'journal', 'books', 'toread', 'meta'].map((s) => db.getAll(s))
+  );
+  S.habits = habits.sort((a, b) => a.order - b.order);
+  S.checks = new Map(checks.map((c) => [c.date, new Set(c.done)]));
+  S.journal = journal;
+  S.books = books;
+  S.toread = toread;
+  S.meta = Object.fromEntries(meta.map((r) => [r.key, r.value]));
+}
+
+async function setMeta(key, value) {
+  S.meta[key] = value;
+  await db.put('meta', { key, value });
+}
+
+async function seed() {
+  const start = `${today().slice(0, 7)}-01`;
+  const names = ['meditate', 'exercise 30 mins', 'water plants', 'no cheat meal', 'read a book', 'write in journal'];
+  S.habits = names.map((name, i) => ({ id: uid(), name, color: PALETTE[i].c, order: i, start, archived: null }));
+  for (const h of S.habits) await db.put('habits', h);
+  await setMeta('seeded', true);
+}
+
+/* ================= routing ================= */
+function route() {
+  const t = location.hash.slice(1);
+  V.tab = TABS.includes(t) ? t : 'habits';
+  document.querySelectorAll('.tab').forEach((a) => {
+    if (a.dataset.tab === V.tab) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  render();
+  window.scrollTo(0, 0);
+  if (V.tab === 'habits') scrollToToday();
+}
+
+function render() {
+  ({ habits: renderHabits, journal: renderJournal, books: renderBooks, backup: renderBackup })[V.tab]();
+  updateBackupDot();
+}
+
+/* ================= habits ================= */
+function monthCount(id, y, m) {
+  const days = new Date(y, m + 1, 0).getDate();
+  let n = 0;
+  for (let d = 1; d <= days; d++) {
+    if (S.checks.get(`${monthKey(y, m)}-${pad(d)}`)?.has(id)) n++;
+  }
+  return n;
+}
+
+// A habit shows in a month if it was being tracked then (or has ticks that month).
+function habitsFor(y, m) {
+  const mk = monthKey(y, m);
+  return S.habits.filter((h) => {
+    if (h.start.slice(0, 7) <= mk && (!h.archived || h.archived.slice(0, 7) >= mk)) return true;
+    return monthCount(h.id, y, m) > 0;
+  });
+}
+
+function renderHabits() {
+  const { y, m } = V;
+  const days = new Date(y, m + 1, 0).getDate();
+  const t = today();
+  const hs = habitsFor(y, m);
+  const isCurrent = monthKey(y, m) === t.slice(0, 7);
+
+  const head = `<th class="day-h" scope="col">DAY</th>`
+    + hs.map((h) => `<th class="col-h" scope="col" data-hid="${h.id}"><span class="vt">${esc(h.name)}</span></th>`).join('')
+    + `<th class="col-h add-h" scope="col" data-act="add-habit"><span class="vt">+ add a habit</span></th>`;
+
+  let rows = '';
+  for (let d = 1; d <= days; d++) {
+    const date = `${monthKey(y, m)}-${pad(d)}`;
+    const future = date > t;
+    const set = S.checks.get(date);
+    const wd = WD[new Date(y, m, d).getDay()];
+    const cells = hs.map((h, i) => {
+      const v = ((d * 7 + i * 5) % 3) + 1;
+      const f = (d + i * 3) % 4;
+      const flip = f === 1 ? ' fx' : f === 2 ? ' fy' : f === 3 ? ' fx fy' : '';
+      const done = set?.has(h.id);
+      if (future) return `<td class="cell future v${v}${flip}" style="--c:${h.color}"></td>`;
+      return `<td class="cell v${v}${flip}${done ? ' done' : ''}" data-d="${date}" data-h="${h.id}" style="--c:${h.color}"
+        role="checkbox" aria-checked="${!!done}" aria-label="${esc(h.name)}, ${d} ${MONTHS[m]}"></td>`;
+    }).join('');
+    rows += `<tr class="${date === t ? 'is-today' : ''}${future ? ' is-future' : ''}">
+      <td class="day"><span>${d}</span><small>${wd}</small></td>${cells}<td class="blank"></td></tr>`;
+  }
+
+  const foot = `<td class="tot">total</td>`
+    + hs.map((h) => `<td class="cnt" data-cnt="${h.id}">${monthCount(h.id, y, m) || ''}</td>`).join('')
+    + `<td></td>`;
+
+  $('#view').innerHTML = `
+    <header class="habit-head">
+      <h1 class="page-title">Daily Habit</h1>
+      <div class="my">
+        <div class="my-line"><span class="lbl">Month</span><span class="val">${MONTHS[m]}</span></div>
+        <div class="my-line"><span class="lbl">Year</span><span class="val">${y}</span></div>
+        <div class="month-nav">
+          ${isCurrent ? '' : '<button class="pill" data-act="m-today">Today</button>'}
+          <button class="icon-btn" data-act="m-prev" aria-label="Previous month">${ICON.left}</button>
+          <button class="icon-btn" data-act="m-next" aria-label="Next month">${ICON.right}</button>
+        </div>
+      </div>
+    </header>
+    <table class="hgrid">
+      <colgroup><col class="c-day">${hs.map(() => '<col>').join('')}<col></colgroup>
+      <thead><tr>${head}</tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr>${foot}</tr></tfoot>
+    </table>
+    <p class="hint">${hs.length ? 'Tap a square to tick it off · tap a habit to edit it' : 'Tap “+ add a habit” to start'}</p>`;
+}
+
+function scrollToToday() {
+  const row = $('.is-today');
+  if (!row) return;
+  const r = row.getBoundingClientRect();
+  if (r.bottom > window.innerHeight - 120) window.scrollTo(0, window.scrollY + r.top - window.innerHeight * 0.55);
+}
+
+function toggleCell(td) {
+  const { d: date, h: id } = td.dataset;
+  const set = S.checks.get(date) || new Set();
+  const on = !set.has(id);
+  if (on) set.add(id); else set.delete(id);
+  S.checks.set(date, set);
+  td.classList.toggle('done', on);
+  td.classList.toggle('anim', on);
+  td.setAttribute('aria-checked', String(on));
+  navigator.vibrate?.(8);
+  const c = $(`[data-cnt="${id}"]`);
+  if (c) c.textContent = monthCount(id, V.y, V.m) || '';
+  db.put('checks', { date, done: [...set] });
+}
+
+function shiftMonth(delta) {
+  const d = new Date(V.y, V.m + delta, 1);
+  V.y = d.getFullYear();
+  V.m = d.getMonth();
+  renderHabits();
+}
+
+function nextColor() {
+  const used = new Set(habitsFor(V.y, V.m).map((h) => h.color));
+  return (PALETTE.find((p) => !used.has(p.c)) || PALETTE[S.habits.length % PALETTE.length]).c;
+}
+
+function habitSheet(habit) {
+  const isNew = !habit;
+  const h = habit ? { ...habit } : { name: '', color: nextColor() };
+  openSheet(`
+    <h2 class="sheet-title">${isNew ? 'New habit' : 'Edit habit'}</h2>
+    <label class="field"><span>Habit</span>
+      <input name="name" maxlength="40" value="${esc(h.name)}" placeholder="e.g. meditate" autocomplete="off" enterkeyhint="done"></label>
+    <div class="field"><span>Colour</span>
+      <div class="swatches">${PALETTE.map((p) => `<button type="button" class="sw${p.c === h.color ? ' on' : ''}" data-c="${p.c}" style="--c:${p.c}" aria-label="${p.name}"></button>`).join('')}</div>
+    </div>
+    ${isNew ? '' : `
+      <div class="row-btns">
+        <button class="btn ghost sm" data-act="left">← Move left</button>
+        <button class="btn ghost sm" data-act="right">Move right →</button>
+      </div>
+      <button class="link" data-act="archive">Stop tracking from next month (keeps history)</button>
+      <button class="link danger" data-act="delete">Delete habit and all its ticks</button>`}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <button class="btn" data-act="save">Save</button>
+    </div>`, (sh, close) => {
+    const input = $('[name=name]', sh);
+    let color = h.color;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('[data-act=save]', sh).click(); });
+    sh.addEventListener('click', async (e) => {
+      const sw = e.target.closest('.sw');
+      if (sw) {
+        color = sw.dataset.c;
+        sh.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b === sw));
+        return;
+      }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') close();
+      if (act === 'save') {
+        const name = input.value.trim();
+        if (!name) { input.classList.add('err'); input.focus(); return; }
+        if (isNew) {
+          // Start in the month being viewed, so you can add habits to earlier months too.
+          const viewStart = `${monthKey(V.y, V.m)}-01`;
+          const start = viewStart < today() ? viewStart : `${today().slice(0, 7)}-01`;
+          const rec = { id: uid(), name, color, order: Math.max(-1, ...S.habits.map((x) => x.order)) + 1, start, archived: null };
+          S.habits.push(rec);
+          await db.put('habits', rec);
+        } else {
+          const rec = S.habits.find((x) => x.id === h.id);
+          Object.assign(rec, { name, color });
+          await db.put('habits', rec);
+        }
+        close();
+        renderHabits();
+      }
+      if (act === 'left' || act === 'right') {
+        const list = habitsFor(V.y, V.m);
+        const i = list.findIndex((x) => x.id === h.id);
+        const j = act === 'left' ? i - 1 : i + 1;
+        if (j < 0 || j >= list.length) return;
+        const a = list[i], b = list[j];
+        [a.order, b.order] = [b.order, a.order];
+        S.habits.sort((x, y) => x.order - y.order);
+        await Promise.all([db.put('habits', a), db.put('habits', b)]);
+        renderHabits();
+      }
+      if (act === 'archive') {
+        if (!confirm(`Stop tracking “${h.name}”? It stays in this month and earlier months.`)) return;
+        const rec = S.habits.find((x) => x.id === h.id);
+        rec.archived = today();
+        await db.put('habits', rec);
+        close();
+        renderHabits();
+      }
+      if (act === 'delete') {
+        if (!confirm(`Delete “${h.name}” and every tick it has, in all months? This can’t be undone.`)) return;
+        S.habits = S.habits.filter((x) => x.id !== h.id);
+        await db.del('habits', h.id);
+        for (const [date, set] of S.checks) {
+          if (set.delete(h.id)) await db.put('checks', { date, done: [...set] });
+        }
+        close();
+        renderHabits();
+      }
+    });
+    if (isNew) setTimeout(() => input.focus(), 320);
+  });
+}
+
+/* ================= journal ================= */
+function renderJournal() {
+  const entries = [...S.journal].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const t = today();
+  const hasToday = entries.some((e) => e.date === t);
+  let html = '<h1 class="page-title">Journal</h1>';
+  if (!hasToday) {
+    html += `<button class="today-card" data-act="new-entry">
+      <span><small>${esc(fmtLong(t))}</small><span class="hand">Write about today…</span></span>${ICON.pen}</button>`;
+  }
+  if (!entries.length) {
+    html += `<div class="empty"><span class="hand">Nothing written yet</span><p>Your entries will collect here, newest first.</p></div>`;
+  }
+  let lastMonth = '';
+  for (const e of entries) {
+    const mk = e.date.slice(0, 7);
+    if (mk !== lastMonth) {
+      lastMonth = mk;
+      const d = parseYmd(e.date);
+      html += `<div class="group-h"><h2>${MONTHS[d.getMonth()]}</h2><span>${d.getFullYear()}</span></div>`;
+    }
+    const d = parseYmd(e.date);
+    const excerpt = e.text.trim().slice(0, 280);
+    html += `<button class="entry" data-entry="${e.id}">
+      <span class="e-date"><span class="e-day">${d.getDate()}</span><span class="e-wd">${WD[d.getDay()]}</span></span>
+      <span class="e-body">${e.title ? `<span class="e-title">${esc(e.title)}</span>` : ''}
+        <p class="e-excerpt">${esc(excerpt) || '<em>Empty entry</em>'}</p></span>
+    </button>`;
+  }
+  html += `<button class="fab" data-act="new-entry" aria-label="New journal entry">${ICON.plus}</button>`;
+  $('#view').innerHTML = html;
+}
+
+function entrySheet(entry) {
+  const isNew = !entry;
+  const e = entry ? { ...entry } : { id: uid(), date: today(), title: '', text: '', createdAt: Date.now() };
+  let stored = !isNew;
+  let timer;
+
+  const save = async () => {
+    clearTimeout(timer);
+    const empty = !e.title.trim() && !e.text.trim();
+    if (empty) {
+      if (stored) { S.journal = S.journal.filter((x) => x.id !== e.id); await db.del('journal', e.id); stored = false; }
+      return;
+    }
+    e.updatedAt = Date.now();
+    const i = S.journal.findIndex((x) => x.id === e.id);
+    if (i < 0) S.journal.push({ ...e }); else S.journal[i] = { ...e };
+    stored = true;
+    await db.put('journal', { ...e });
+  };
+
+  openSheet(`
+    <div class="ed">
+      <div class="ed-bar">
+        ${isNew ? '<span></span>' : '<button class="link danger" data-act="del">Delete</button>'}
+        <button class="btn sm" data-act="done">Done</button>
+      </div>
+      <label class="ed-date"><span class="ed-date-txt">${esc(fmtLong(e.date))}</span>
+        <input type="date" value="${e.date}" aria-label="Entry date"></label>
+      <input class="ed-title" placeholder="Title (optional)" value="${esc(e.title)}" maxlength="120">
+      <textarea class="ed-text" placeholder="Dear diary…">${esc(e.text)}</textarea>
+    </div>`, (sh, close) => {
+    const ti = $('.ed-title', sh), tx = $('.ed-text', sh), di = $('.ed-date input', sh);
+    const queue = () => { e.title = ti.value; e.text = tx.value; clearTimeout(timer); timer = setTimeout(save, 600); };
+    ti.addEventListener('input', queue);
+    tx.addEventListener('input', queue);
+    di.addEventListener('change', () => {
+      if (!di.value) return;
+      e.date = di.value;
+      $('.ed-date-txt', sh).textContent = fmtLong(e.date);
+      queue();
+    });
+    sh.addEventListener('click', async (ev) => {
+      const act = ev.target.closest('[data-act]')?.dataset.act;
+      if (act === 'done') { e.title = ti.value; e.text = tx.value; await save(); close(); render(); }
+      if (act === 'del' && confirm('Delete this entry? This can’t be undone.')) {
+        clearTimeout(timer);
+        S.journal = S.journal.filter((x) => x.id !== e.id);
+        await db.del('journal', e.id);
+        close();
+        render();
+      }
+    });
+    // Save straight away if the app is sent to the background mid-sentence.
+    const onHide = () => { if (document.hidden) { e.title = ti.value; e.text = tx.value; save(); } };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, { full: true });
+}
+
+/* ================= books ================= */
+function renderBooks() {
+  const read = [...S.books].sort((a, b) => (b.dateRead || '').localeCompare(a.dateRead || '') || b.createdAt - a.createdAt);
+  const tbr = [...S.toread].sort((a, b) => b.createdAt - a.createdAt);
+  let html = `<h1 class="page-title">Books</h1>
+    <div class="seg" role="tablist">
+      <button role="tab" class="${V.books === 'read' ? 'on' : ''}" aria-selected="${V.books === 'read'}" data-act="bt-read">Read<span>${read.length}</span></button>
+      <button role="tab" class="${V.books === 'tbr' ? 'on' : ''}" aria-selected="${V.books === 'tbr'}" data-act="bt-tbr">To read<span>${tbr.length}</span></button>
+    </div>`;
+
+  if (V.books === 'read') {
+    if (!read.length) html += `<div class="empty"><span class="hand">No books yet</span><p>Tap + to add the first book you’ve read.</p></div>`;
+    let lastYear = '';
+    for (const b of read) {
+      const yr = (b.dateRead || '').slice(0, 4);
+      if (yr !== lastYear) {
+        lastYear = yr;
+        const n = read.filter((x) => (x.dateRead || '').slice(0, 4) === yr).length;
+        html += `<div class="group-h"><h2>${yr || 'Undated'}</h2><span>${n} book${n === 1 ? '' : 's'}</span></div>`;
+      }
+      html += `<article class="book" data-book="${b.id}" role="button" tabindex="0">
+        ${coverHtml(b)}
+        <div class="book-info">
+          ${tiles(b.title)}
+          ${b.author ? `<div class="author">${esc(b.author)}</div>` : ''}
+          <div class="book-meta"><span>${b.dateRead ? esc(fmtShort(b.dateRead)) : ''}</span>
+            ${b.rating ? `<span class="score"><b>${b.rating}</b>/10</span>` : ''}</div>
+        </div>
+      </article>`;
+    }
+    html += `<button class="fab" data-act="add-book" aria-label="Add a book">${ICON.plus}</button>`;
+  } else {
+    if (!tbr.length) html += `<div class="empty"><span class="hand">Nothing on the pile</span><p>Tap + to save a book you want to read.</p></div>`;
+    for (const t of tbr) {
+      html += `<div class="tbr">
+        <button class="tbr-main" data-tbr="${t.id}">
+          ${tiles(t.title, 'sm')}
+          ${t.author ? `<span class="author">${esc(t.author)}</span>` : ''}
+          ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}
+        </button>
+        <button class="tbr-done" data-tbr-done="${t.id}" aria-label="Mark “${esc(t.title)}” as read">${ICON.check}<span>Read</span></button>
+      </div>`;
+    }
+    html += `<button class="fab" data-act="add-tbr" aria-label="Add a book to read">${ICON.plus}</button>`;
+  }
+  $('#view').innerHTML = html;
+}
+
+function coverHtml(b, cls = '') {
+  if (b.cover) return `<div class="cover ${cls}"><img src="${b.cover}" alt="Cover of ${esc(b.title)}" loading="lazy"></div>`;
+  const first = (b.title || '?').trim()[0] || '?';
+  return `<div class="cover empty ${cls}">${tiles(first, 'lg')}</div>`;
+}
+
+// Shrink a photo to a small JPEG so hundreds of covers fit comfortably on the phone.
+async function fileToCover(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const scale = Math.min(1, 420 / img.naturalWidth, 630 / img.naturalHeight);
+    const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function bookSheet(book, { fromTbr } = {}) {
+  const isNew = !book?.id;
+  const b = { title: '', author: '', dateRead: today(), rating: 0, cover: '', notes: '', ...book };
+  let cover = b.cover, rating = b.rating;
+  const coverInner = () => cover ? `<img src="${cover}" alt="">` : `<span>${ICON.camera}<br>Add cover</span>`;
+
+  openSheet(`
+    <h2 class="sheet-title">${isNew ? 'A book I read' : 'Edit book'}</h2>
+    <div class="bk-top">
+      <button type="button" class="cover cover-pick${cover ? '' : ' empty'}" data-act="pick-cover" aria-label="Choose cover photo">${coverInner()}</button>
+      <div class="bk-preview">${tiles(b.title || 'Title')}</div>
+    </div>
+    <input type="file" accept="image/*" class="file-in" hidden>
+    <button class="link" data-act="rm-cover" ${cover ? '' : 'hidden'}>Remove cover</button>
+    <label class="field"><span>Title</span><input name="title" value="${esc(b.title)}" autocomplete="off"></label>
+    <label class="field"><span>Author</span><input name="author" value="${esc(b.author)}" autocomplete="off"></label>
+    <label class="field"><span>Date read</span><input type="date" name="dateRead" value="${esc(b.dateRead)}"></label>
+    <div class="field"><span>Rating out of 10</span>
+      <div class="rate">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="tile${i < rating ? ' on' : ''}" data-r="${i + 1}" aria-label="${i + 1} out of 10">${i + 1}</button>`).join('')}</div>
+    </div>
+    <label class="field"><span>Notes (optional)</span><textarea name="notes" rows="3">${esc(b.notes)}</textarea></label>
+    ${isNew ? '' : '<button class="link danger" data-act="del-book">Delete this book</button>'}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <button class="btn" data-act="save">Save</button>
+    </div>`, (sh, close) => {
+    const fileIn = $('.file-in', sh);
+    const titleIn = $('[name=title]', sh);
+    const setCover = () => {
+      const p = $('.cover-pick', sh);
+      p.classList.toggle('empty', !cover);
+      p.innerHTML = coverInner();
+      $('[data-act=rm-cover]', sh).hidden = !cover;
+    };
+    titleIn.addEventListener('input', () => {
+      titleIn.classList.remove('err');
+      $('.bk-preview', sh).innerHTML = tiles(titleIn.value || 'Title');
+    });
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files[0];
+      if (!f) return;
+      try { cover = await fileToCover(f); setCover(); } catch { toast('Couldn’t read that image'); }
+      fileIn.value = '';
+    });
+    sh.addEventListener('click', async (e) => {
+      const r = e.target.closest('[data-r]');
+      if (r) {
+        const n = Number(r.dataset.r);
+        rating = rating === n ? 0 : n;
+        sh.querySelectorAll('[data-r]').forEach((t) => t.classList.toggle('on', Number(t.dataset.r) <= rating));
+        return;
+      }
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'pick-cover') fileIn.click();
+      if (act === 'rm-cover') { cover = ''; setCover(); }
+      if (act === 'cancel') close();
+      if (act === 'del-book' && confirm(`Delete “${b.title}”? This can’t be undone.`)) {
+        S.books = S.books.filter((x) => x.id !== b.id);
+        await db.del('books', b.id);
+        close();
+        render();
+      }
+      if (act === 'save') {
+        const title = titleIn.value.trim();
+        if (!title) { titleIn.classList.add('err'); titleIn.focus(); return; }
+        const rec = {
+          ...b, id: b.id || uid(), title,
+          author: $('[name=author]', sh).value.trim(),
+          dateRead: $('[name=dateRead]', sh).value || today(),
+          rating, cover, notes: $('[name=notes]', sh).value.trim(),
+          createdAt: b.createdAt || Date.now(),
+        };
+        delete rec.note;
+        const i = S.books.findIndex((x) => x.id === rec.id);
+        if (i < 0) S.books.push(rec); else S.books[i] = rec;
+        await db.put('books', rec);
+        if (fromTbr) {
+          S.toread = S.toread.filter((x) => x.id !== fromTbr);
+          await db.del('toread', fromTbr);
+        }
+        close();
+        V.books = 'read';
+        render();
+        toast(isNew ? 'Added to your books' : 'Saved');
+      }
+    });
+  });
+}
+
+function tbrSheet(item) {
+  const isNew = !item;
+  const t = { title: '', author: '', note: '', ...item };
+  openSheet(`
+    <h2 class="sheet-title">${isNew ? 'Want to read' : 'Edit'}</h2>
+    <label class="field"><span>Title</span><input name="title" value="${esc(t.title)}" autocomplete="off"></label>
+    <label class="field"><span>Author</span><input name="author" value="${esc(t.author)}" autocomplete="off"></label>
+    <label class="field"><span>Note (optional)</span><input name="note" value="${esc(t.note)}" placeholder="Recommended by…" autocomplete="off"></label>
+    ${isNew ? '' : '<button class="link danger" data-act="del">Remove from the list</button>'}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <button class="btn" data-act="save">Save</button>
+    </div>`, (sh, close) => {
+    const titleIn = $('[name=title]', sh);
+    sh.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') close();
+      if (act === 'del') {
+        S.toread = S.toread.filter((x) => x.id !== t.id);
+        await db.del('toread', t.id);
+        close();
+        render();
+      }
+      if (act === 'save') {
+        const title = titleIn.value.trim();
+        if (!title) { titleIn.classList.add('err'); titleIn.focus(); return; }
+        const rec = { ...t, id: t.id || uid(), title, author: $('[name=author]', sh).value.trim(), note: $('[name=note]', sh).value.trim(), createdAt: t.createdAt || Date.now() };
+        const i = S.toread.findIndex((x) => x.id === rec.id);
+        if (i < 0) S.toread.push(rec); else S.toread[i] = rec;
+        await db.put('toread', rec);
+        close();
+        render();
+      }
+    });
+    if (isNew) setTimeout(() => titleIn.focus(), 320);
+  });
+}
+
+/* ================= backup ================= */
+function daysSince(iso) {
+  return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : Infinity;
+}
+function hasData() {
+  return S.journal.length || S.books.length || S.toread.length || [...S.checks.values()].some((s) => s.size);
+}
+function updateBackupDot() {
+  const due = hasData() && daysSince(S.meta.lastBackup) > 14;
+  $('.tab[data-tab=backup]').classList.toggle('dot', !!due);
+}
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function renderBackup() {
+  const d = daysSince(S.meta.lastBackup);
+  const last = d === Infinity ? 'never' : d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+  const active = S.habits.filter((h) => !h.archived).length;
+  $('#view').innerHTML = `
+    <h1 class="page-title">Backup</h1>
+    <section class="card">
+      <p class="lead">Everything you write stays on this phone. Nothing is uploaded anywhere.</p>
+      <p class="muted">That also means if the app is deleted, so is your diary. Save a backup now and then to iCloud Drive, Google Drive or Files.</p>
+      <div class="stats">
+        <div><b>${active}</b><span>habits</span></div>
+        <div><b>${S.journal.length}</b><span>entries</span></div>
+        <div><b>${S.books.length}</b><span>books</span></div>
+        <div><b>${S.toread.length}</b><span>to read</span></div>
+      </div>
+      <p class="last">Last backup: <b>${last}</b></p>
+      <div class="stack">
+        <button class="btn" data-act="export">Save a backup</button>
+        <button class="btn ghost" data-act="import">Restore from a backup</button>
+      </div>
+      <input type="file" accept=".json,application/json" class="import-in" hidden>
+    </section>
+    ${isStandalone() ? '' : `
+    <section class="card">
+      <h2>Put it on your home screen</h2>
+      <p class="muted">Then it opens full screen like a normal app and works offline.</p>
+      <ol class="steps">
+        <li><b>iPhone:</b> open this page in Safari → tap <b>Share</b> → <b>Add to Home Screen</b>.</li>
+        <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
+      </ol>
+    </section>`}
+    <p class="foot">Diary · version 1</p>`;
+}
+
+async function exportBackup() {
+  const data = {
+    app: 'diary', version: 1, exportedAt: new Date().toISOString(),
+    habits: S.habits,
+    checks: [...S.checks].filter(([, s]) => s.size).map(([date, s]) => ({ date, done: [...s] })),
+    journal: S.journal, books: S.books, toread: S.toread,
+  };
+  const name = `diary-backup-${today()}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  const mobile = matchMedia('(pointer: coarse)').matches;
+  if (mobile && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Diary backup' });
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      downloadBlob(blob, name);
+    }
+  } else {
+    downloadBlob(blob, name);
+  }
+  await setMeta('lastBackup', new Date().toISOString());
+  render();
+  toast('Backup saved');
+}
+
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+async function importBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { toast('That file isn’t a diary backup'); return; }
+  if (data?.app !== 'diary') { toast('That file isn’t a diary backup'); return; }
+  const when = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'an unknown date';
+  const summary = `${(data.journal || []).length} entries, ${(data.books || []).length} books`;
+  if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten.`)) return;
+  await db.replaceAll(data);
+  await load();
+  render();
+  toast('Diary restored');
+}
+
+/* ================= sheets ================= */
+function openSheet(inner, mount, { full = false } = {}) {
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="scrim"></div><div class="sheet${full ? ' full' : ''}" role="dialog" aria-modal="true">${inner}</div>`;
+  $('#sheet-root').append(wrap);
+  document.body.classList.add('noscroll');
+  let cleanup;
+  const close = () => {
+    cleanup?.();
+    wrap.classList.remove('open');
+    document.body.classList.remove('noscroll');
+    setTimeout(() => wrap.remove(), 300);
+  };
+  $('.scrim', wrap).addEventListener('click', close);
+  cleanup = mount?.($('.sheet', wrap), close);
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('open')));
+  return close;
+}
+
+/* ================= events ================= */
+async function onClick(e) {
+  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-act]');
+  if (!el) return;
+  const ds = el.dataset;
+  if (ds.d) return toggleCell(el);
+  if (ds.hid) return habitSheet(S.habits.find((h) => h.id === ds.hid));
+  if (ds.entry) return entrySheet(S.journal.find((x) => x.id === ds.entry));
+  if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
+  if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
+  if (ds.tbrDone) {
+    const t = S.toread.find((x) => x.id === ds.tbrDone);
+    return bookSheet({ title: t.title, author: t.author }, { fromTbr: t.id });
+  }
+  switch (ds.act) {
+    case 'm-prev': return shiftMonth(-1);
+    case 'm-next': return shiftMonth(1);
+    case 'm-today': V.y = new Date().getFullYear(); V.m = new Date().getMonth(); renderHabits(); return scrollToToday();
+    case 'add-habit': return habitSheet(null);
+    case 'new-entry': return entrySheet(null);
+    case 'bt-read': V.books = 'read'; return renderBooks();
+    case 'bt-tbr': V.books = 'tbr'; return renderBooks();
+    case 'add-book': return bookSheet(null);
+    case 'add-tbr': return tbrSheet(null);
+    case 'export': return exportBackup();
+    case 'import': {
+      const inp = $('.import-in');
+      inp.onchange = () => { if (inp.files[0]) importBackup(inp.files[0]); inp.value = ''; };
+      return inp.click();
+    }
+  }
+}
+
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (local && !location.search.includes('sw')) return; // keep local testing fresh
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+async function init() {
+  await load();
+  if (!S.meta.seeded) await seed();
+  $('#view').addEventListener('click', onClick);
+  $('#view').addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-book]')) { e.preventDefault(); e.target.click(); }
+  });
+  window.addEventListener('hashchange', route);
+  // When the app is reopened on a new day, move "today" along.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && V.tab === 'habits' && !$('.sheet-wrap')) renderHabits();
+  });
+  route();
+  navigator.storage?.persist?.().catch(() => {});
+  registerSW();
+}
+
+init().catch((err) => {
+  console.error(err);
+  $('#view').innerHTML = `<div class="empty"><span class="hand">Something went wrong</span><p>${esc(err.message)}</p></div>`;
+});
