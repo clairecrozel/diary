@@ -329,6 +329,31 @@ function habitSheet(habit) {
 }
 
 /* ================= journal ================= */
+// Each entry gets one picture from the Pinterest board (listed in pins.json).
+let PINS = [];
+async function loadPins() {
+  try { PINS = (await (await fetch('pins.json')).json()).pins.filter((u) => u.startsWith('https://i.pinimg.com/')); } catch { PINS = []; }
+}
+// A picture used by the fewest entries, picked at random among those.
+function nextPin(not) {
+  const pool = PINS.filter((p) => p !== not);
+  if (!pool.length) return not;
+  const uses = (p) => S.journal.filter((x) => x.pin === p).length;
+  const least = Math.min(...pool.map(uses));
+  const best = pool.filter((p) => uses(p) === least);
+  return best[Math.floor(Math.random() * best.length)];
+}
+// Pictures alternate between the right and left side from one day to the next.
+const pinSide = (date) => (Math.round(parseYmd(date) / 86400000) % 2 ? 'left' : 'right');
+// Entries written before pictures existed get one too (pin: '' means it was removed).
+async function pinEntries() {
+  if (!PINS.length) return;
+  for (const x of [...S.journal].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (x.pin !== undefined) continue;
+    x.pin = nextPin();
+    await db.put('journal', x);
+  }
+}
 function renderJournal() {
   const entries = [...S.journal].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   const t = today();
@@ -353,7 +378,7 @@ function renderJournal() {
     const excerpt = e.text.trim().slice(0, 280);
     html += `<button class="entry" data-entry="${e.id}">
       <span class="e-date"><span class="e-day">${d.getDate()}</span><span class="e-wd">${WD[d.getDay()]}</span></span>
-      <span class="e-body">${e.title ? `<span class="e-title">${esc(e.title)}</span>` : ''}
+      <span class="e-body">${e.pin ? `<img class="e-pin ${pinSide(e.date)}" src="${esc(e.pin)}" alt="" loading="lazy">` : ''}${e.title ? `<span class="e-title">${esc(e.title)}</span>` : ''}
         <p class="e-excerpt">${esc(excerpt) || '<em>Empty entry</em>'}</p></span>
     </button>`;
   }
@@ -365,6 +390,7 @@ function entrySheet(entry) {
   const isNew = !entry;
   const e = entry ? { ...entry } : { id: uid(), date: today(), title: '', text: '', createdAt: Date.now() };
   let stored = !isNew;
+  if (e.pin === undefined) e.pin = nextPin();
   let timer;
 
   const save = async () => {
@@ -390,21 +416,48 @@ function entrySheet(entry) {
       <label class="ed-date"><span class="ed-date-txt">${esc(fmtLong(e.date))}</span>
         <input type="date" value="${e.date}" aria-label="Entry date"></label>
       <input class="ed-title" placeholder="Title (optional)" value="${esc(e.title)}" maxlength="120">
-      <textarea class="ed-text" placeholder="Dear diary…">${esc(e.text)}</textarea>
+      <div class="ed-page">
+        <div class="ed-flow"></div>
+        <div class="ed-text" role="textbox" aria-multiline="true" aria-label="Journal text" data-placeholder="Dear diary…"></div>
+      </div>
+      <div class="pin-btns">
+        <button type="button" class="link" data-act="pin-next">Change picture</button>
+        <button type="button" class="link" data-act="pin-none">Remove picture</button>
+      </div>
     </div>`, (sh, close) => {
     const ti = $('.ed-title', sh), tx = $('.ed-text', sh), di = $('.ed-date input', sh);
-    const queue = () => { e.title = ti.value; e.text = tx.value; clearTimeout(timer); timer = setTimeout(save, 600); };
+    try { tx.contentEditable = 'plaintext-only'; } catch { tx.contentEditable = 'true'; }
+    tx.textContent = e.text;
+    const text = () => tx.innerText.replace(/\n$/, '');
+    const mark = () => tx.classList.toggle('blank', !text());
+    const showPin = () => {
+      const side = pinSide(e.date);
+      $('.ed-flow', sh).innerHTML = e.pin
+        ? `<span class="pin-gap ${side}"></span><figure class="pin ${side}"><img src="${esc(e.pin)}" alt="Journal picture"></figure>` : '';
+      $('[data-act=pin-next]', sh).textContent = e.pin ? 'Change picture' : 'Add a picture';
+      $('[data-act=pin-next]', sh).hidden = !PINS.length;
+      $('[data-act=pin-none]', sh).hidden = !e.pin;
+    };
+    mark();
+    showPin();
+    const queue = () => { e.title = ti.value; e.text = text(); mark(); clearTimeout(timer); timer = setTimeout(save, 600); };
     ti.addEventListener('input', queue);
     tx.addEventListener('input', queue);
     di.addEventListener('change', () => {
       if (!di.value) return;
       e.date = di.value;
+      showPin();
       $('.ed-date-txt', sh).textContent = fmtLong(e.date);
       queue();
     });
     sh.addEventListener('click', async (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
-      if (act === 'done') { e.title = ti.value; e.text = tx.value; await save(); close(); render(); }
+      if (act === 'done') { e.title = ti.value; e.text = text(); await save(); close(); render(); }
+      if (act === 'pin-next' || act === 'pin-none') {
+        e.pin = act === 'pin-next' ? nextPin(e.pin) : '';
+        showPin();
+        queue();
+      }
       if (act === 'del' && confirm('Delete this entry? This can’t be undone.')) {
         clearTimeout(timer);
         S.journal = S.journal.filter((x) => x.id !== e.id);
@@ -414,7 +467,7 @@ function entrySheet(entry) {
       }
     });
     // Save straight away if the app is sent to the background mid-sentence.
-    const onHide = () => { if (document.hidden) { e.title = ti.value; e.text = tx.value; save(); } };
+    const onHide = () => { if (document.hidden) { e.title = ti.value; e.text = text(); save(); } };
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, { full: true });
@@ -663,7 +716,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 7</p>`;
+    <p class="foot">Diary · version 8</p>`;
 }
 
 async function exportBackup() {
@@ -729,6 +782,7 @@ async function importBackup(file) {
   await db.replaceAll(data);
   await load();
   await colorTitles();
+  await pinEntries();
   render();
   toast('Diary restored');
 }
@@ -806,6 +860,8 @@ async function init() {
     if (!document.hidden && V.tab === 'habits' && !$('.sheet-wrap')) renderHabits();
   });
   await colorTitles();
+  await loadPins();
+  await pinEntries();
   route();
   navigator.storage?.persist?.().catch(() => {});
   registerSW();

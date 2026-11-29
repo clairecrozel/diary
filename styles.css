@@ -267,12 +267,11 @@ main {
 .e-date { text-align: center; padding-top: 2px; }
 .e-day { display: block; font-size: 28px; line-height: 1; }
 .e-wd { font-size: 14px; color: var(--ink-3); }
-.e-body { min-width: 0; }
+.e-body { min-width: 0; display: flow-root; }
 .e-title { font-size: 19px; margin-bottom: 2px; }
 .e-excerpt {
   margin: 0; font-family: var(--kid); font-size: 16px; color: var(--ink-2);
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-  white-space: pre-line;
+  max-height: 5.8em; overflow-wrap: anywhere; white-space: pre-line; overflow: clip; overflow-clip-margin: 0;
 }
 
 /* ---------- sheets ---------- */
@@ -325,12 +324,30 @@ main {
 .ed-date { position: relative; display: inline-block; align-self: flex-start; font-family: var(--kid); font-size: 28px; line-height: 1.3; margin-top: 6px; }
 .ed-date input { position: absolute; inset: 0; width: 100%; opacity: 0; }
 .ed-title { width: 100%; border: 0; background: transparent; font-size: 23px; padding: 6px 0 4px; outline: none; }
-.ed-text {
-  flex: 1; width: 100%; min-height: 50vh; border: 0; outline: none; resize: none; padding: 0;
-  font-family: var(--kid); font-size: 19px; line-height: 32px;
-  background: transparent repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--hair) 31px, var(--hair) 32px);
-  background-attachment: local;
+/* The page: the picture floats and the writing wraps around it. */
+.ed-page {
+  flex: 1; min-height: 50vh;
+  font-size: 19px; line-height: 32px;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, var(--hair) 31px, var(--hair) 32px);
 }
+.ed-text { min-height: 50vh; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.ed-text.blank::before { content: attr(data-placeholder); color: var(--ink-3); position: absolute; pointer-events: none; }
+.pin-gap { float: right; width: 0; height: 64px; }
+.pin-gap.left { float: left; }
+.pin {
+  position: relative; float: right; clear: right; width: 48%; margin: 8px 0 8px 14px; padding: 6px;
+  background: #fff; transform: rotate(2.5deg);
+  box-shadow: 0 1px 2px rgba(70, 50, 20, .3), 0 8px 14px -8px rgba(70, 50, 20, .45);
+}
+.pin.left { float: left; clear: left; margin: 8px 14px 8px 2px; transform: rotate(-2.5deg); }
+.pin::before {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 64px; height: 20px;
+  transform: translateX(-50%) rotate(-4deg); background: rgba(214, 178, 128, .6);
+}
+.pin img { display: block; width: 100%; height: auto; min-height: 60px; }
+.pin-btns { display: flex; gap: 20px; clear: both; }
+.e-pin { width: 76px; height: 92px; object-fit: cover; padding: 4px; background: #fff; box-shadow: 0 1px 4px rgba(70, 50, 20, .3); margin: 2px 2px 6px 10px; float: right; transform: rotate(2.5deg); }
+.e-pin.left { float: left; margin: 2px 10px 6px 2px; transform: rotate(-2.5deg); }
 
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }

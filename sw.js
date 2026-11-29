@@ -1,8 +1,9 @@
 // Offline support. Serves the app from the phone's cache, then quietly fetches
 // any newer version in the background so the next launch is up to date.
-const CACHE = 'diary-v7';
+const CACHE = 'diary-v8';
+const PIN_CACHE = 'diary-pins'; // journal pictures, kept for offline reading
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.webmanifest', 'pins.json',
   'Schoolbell.woff2', 'LondrinaSolid.woff2', 'Jost.woff2',
   'brush-1.svg', 'brush-2.svg', 'brush-3.svg',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
@@ -15,13 +16,24 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PIN_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'GET' && req.url.startsWith('https://i.pinimg.com/')) {
+    e.respondWith((async () => {
+      const cache = await caches.open(PIN_CACHE);
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok || res.type === 'opaque') e.waitUntil(cache.put(req, res.clone()));
+      return res;
+    })());
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
