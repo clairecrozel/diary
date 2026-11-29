@@ -378,7 +378,7 @@ function renderJournal() {
     const excerpt = e.text.trim().slice(0, 280);
     html += `<button class="entry" data-entry="${e.id}">
       <span class="e-date"><span class="e-day">${d.getDate()}</span><span class="e-wd">${WD[d.getDay()]}</span></span>
-      <span class="e-body">${e.pin ? `<img class="e-pin ${pinSide(e.date)}" src="${esc(e.pin)}" alt="" loading="lazy">` : ''}${e.title ? `<span class="e-title">${esc(e.title)}</span>` : ''}
+      <span class="e-body">${e.pin ? `<span class="e-pin ${pinSide(e.date)}"><img src="${esc(e.pin)}" alt="" loading="lazy"></span>` : ''}${e.title ? `<span class="e-title">${esc(e.title)}</span>` : ''}
         <p class="e-excerpt">${esc(excerpt) || '<em>Empty entry</em>'}</p></span>
     </button>`;
   }
@@ -716,7 +716,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 9</p>`;
+    <p class="foot">Diary · version 10</p>`;
 }
 
 async function exportBackup() {

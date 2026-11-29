@@ -335,19 +335,19 @@ main {
 .pin-gap { float: right; width: 0; height: 64px; }
 .pin-gap.left { float: left; }
 .pin {
-  position: relative; float: right; clear: right; width: 48%; margin: 8px 0 8px 14px; padding: 6px;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(70, 50, 20, .3), 0 8px 14px -8px rgba(70, 50, 20, .45);
+  position: relative; float: right; clear: right; width: 48%; margin: 12px 0 8px 14px; padding: 0;
 }
-.pin.left { float: left; clear: left; margin: 8px 14px 8px 2px; }
-.pin::before {
+.pin.left { float: left; clear: left; margin: 12px 14px 8px 0; }
+.pin::before, .e-pin::before {
   content: ""; position: absolute; top: -10px; left: 50%; width: 64px; height: 20px;
   transform: translateX(-50%); background: rgba(214, 178, 128, .6);
 }
 .pin img { display: block; width: 100%; height: auto; min-height: 60px; }
 .pin-btns { display: flex; gap: 20px; clear: both; }
-.e-pin { width: 76px; height: 92px; object-fit: cover; padding: 4px; background: #fff; box-shadow: 0 1px 4px rgba(70, 50, 20, .3); margin: 2px 2px 6px 10px; float: right; }
-.e-pin.left { float: left; margin: 2px 10px 6px 2px; }
+.e-pin { position: relative; float: right; width: 76px; height: 92px; margin: 8px 2px 6px 12px; }
+.e-pin img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.e-pin::before { width: 42px; height: 15px; top: -8px; }
+.e-pin.left { float: left; margin: 8px 12px 6px 0; }
 
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }
