@@ -1,6 +1,6 @@
 // Offline support. Serves the app from the phone's cache, then quietly fetches
 // any newer version in the background so the next launch is up to date.
-const CACHE = 'diary-v6';
+const CACHE = 'diary-v7';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.webmanifest',
   'Schoolbell.woff2', 'LondrinaSolid.woff2', 'Jost.woff2',

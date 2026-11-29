@@ -663,7 +663,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 6</p>`;
+    <p class="foot">Diary · version 7</p>`;
 }
 
 async function exportBackup() {
@@ -702,10 +702,27 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// A books-only file adds to the diary; nothing already there is changed or removed.
+async function addBooks(data) {
+  const key = (b) => String(b.title).trim().toLowerCase();
+  const have = new Set([...S.books, ...S.toread].map(key));
+  const fresh = (list) => (list || []).filter((b) => b.id && b.title && !have.has(key(b)));
+  const books = fresh(data.books), toread = fresh(data.toread);
+  if (!books.length && !toread.length) { toast('Those books are already here'); return; }
+  if (!confirm(`Add ${books.length} read and ${toread.length} to-read books? Nothing else changes.`)) return;
+  for (const b of books) await db.put('books', b);
+  for (const b of toread) await db.put('toread', b);
+  await load();
+  await colorTitles();
+  render();
+  toast('Books added');
+}
+
 async function importBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { toast('That file isn’t a diary backup'); return; }
   if (data?.app !== 'diary') { toast('That file isn’t a diary backup'); return; }
+  if (data.kind === 'books') return addBooks(data);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'an unknown date';
   const summary = `${(data.journal || []).length} entries, ${(data.books || []).length} books`;
   if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten.`)) return;
