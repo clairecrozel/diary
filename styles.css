@@ -1,3 +1,4 @@
+@font-face { font-family: "Cutout"; src: url(LondrinaSolid.woff2) format("woff2"); font-weight: 900; font-display: swap; }
 @font-face { font-family: "Kid"; src: url(Schoolbell.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Jost"; src: url(Jost.woff2) format("woff2"); font-weight: 300 600; font-display: swap; }
 
@@ -170,12 +171,7 @@ main {
 .cnt { font-family: var(--kid); font-size: 20px; text-align: center; color: var(--ink-2); }
 .hint { font-size: 15px; color: var(--ink-3); text-align: center; margin: 14px 0 0; }
 
-/* ---------- letter tiles ---------- */
-.tiles { --t: 20px; display: flex; flex-wrap: wrap; gap: calc(var(--t) * .32) calc(var(--t) * .5); line-height: 1; }
-.tiles.center { justify-content: center; }
-.tiles.sm { --t: 18px; }
-.tiles.lg { --t: 28px; }
-.word { display: inline-flex; flex-wrap: wrap; gap: calc(var(--t) * .1); }
+/* ---------- rating tiles ---------- */
 .tile {
   position: relative; flex: none;
   width: var(--t); height: var(--t);
@@ -187,10 +183,14 @@ main {
   color: var(--tile-ink);
   font: 500 calc(var(--t) * .58)/1 var(--tile-font);
 }
-.tile sub {
-  position: absolute; right: calc(var(--t) * .09); bottom: calc(var(--t) * .07);
-  font-size: calc(var(--t) * .22); line-height: 1; font-weight: 500; vertical-align: baseline;
+
+/* ---------- book titles ---------- */
+.btitle {
+  display: block; font: 900 32px/1.02 "Cutout", Impact, sans-serif;
+  text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere;
 }
+.btitle.sm { font-size: 25px; }
+.btitle.initial { font-size: 48px; }
 
 /* ---------- sections shared ---------- */
 .seg { display: flex; gap: 24px; margin: 0 0 6px; border-bottom: 1px solid var(--hair); }
@@ -314,7 +314,7 @@ main {
 .cover-pick.empty { font-size: 15px; color: var(--ink-2); line-height: 1.6; text-align: center; }
 .cover-pick svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .bk-preview { flex: 1; min-width: 0; }
-.bk-preview .tiles { --t: 22px; }
+.bk-preview .btitle { font-size: 34px; }
 .rate { --t: 29px; display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; }
 .rate .tile { font-size: calc(var(--t) * .5); cursor: pointer; }
 .rate .tile.on { background: linear-gradient(155deg, #fbe9b0 0%, #f0cf72 100%); }

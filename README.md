@@ -25,5 +25,5 @@ Use **Backup → Save a backup** now and then and keep the file in iCloud Drive,
 | `sw.js` | Makes the app work offline |
 | `manifest.webmanifest`, `icon-*.png` | Home-screen name and icon |
 | `*.woff2`, `brush-*.svg` | Handwriting fonts and watercolour tick shapes |
-| `publish/` | The 16 files to upload to GitHub |
+| `publish/` | The 17 files to upload to GitHub |
 | `tools/` | Only for testing on a computer: `node tools/serve.js`, then open http://localhost:5173 |

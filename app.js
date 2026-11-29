@@ -30,18 +30,26 @@ const PALETTE = [
   { name: 'sky', c: '#94c4ec' }, { name: 'rose', c: '#e88a9e' }, { name: 'sage', c: '#c2cf8f' }, { name: 'sand', c: '#e6bf94' },
 ];
 
-// Letter tiles: each letter sits on a little tile with its point value.
-const POINTS = { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10 };
-function tiles(text, cls = '') {
-  const words = String(text || '').trim().toLocaleUpperCase('en').split(/\s+/).filter(Boolean);
-  const tile = (ch) => {
-    const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const pts = POINTS[base];
-    return `<span class="tile">${esc(ch)}${pts ? `<sub>${pts}</sub>` : ''}</span>`;
-  };
-  return `<span class="tiles ${cls}" role="img" aria-label="${esc(text)}">${words
-    .map((w) => `<span class="word" aria-hidden="true">${[...w].map(tile).join('')}</span>`)
-    .join('')}</span>`;
+// Book titles: chunky cut-out capitals, each book in its own colour.
+const TITLE_COLORS = ['#d7372f', '#1f5f9e', '#e8731c', '#2e8b57', '#8a4bb0', '#d6457f', '#0f8c94', '#b57d00', '#24356b', '#8c3b2a', '#5d7d1f', '#4a55c4'];
+function bookTitle(title, color, cls = '') {
+  return `<span class="btitle ${cls}" style="color:${color || TITLE_COLORS[0]}">${esc(title)}</span>`;
+}
+// The colour used by the fewest books so far (read and to-read together).
+function freeTitleColor() {
+  const used = [...S.books, ...S.toread].map((b) => b.titleColor);
+  const count = (c) => used.filter((u) => u === c).length;
+  return TITLE_COLORS.reduce((best, c) => (count(c) < count(best) ? c : best));
+}
+// Give books saved before titles had colours one each, oldest first.
+async function colorTitles() {
+  for (const store of ['books', 'toread']) {
+    for (const b of [...S[store]].sort((x, y) => x.createdAt - y.createdAt)) {
+      if (b.titleColor) continue;
+      b.titleColor = freeTitleColor();
+      await db.put(store, b);
+    }
+  }
 }
 
 function toast(msg) {
@@ -435,7 +443,7 @@ function renderBooks() {
       html += `<article class="book" data-book="${b.id}" role="button" tabindex="0">
         ${coverHtml(b)}
         <div class="book-info">
-          ${tiles(b.title)}
+          ${bookTitle(b.title, b.titleColor)}
           ${b.author ? `<div class="author">${esc(b.author)}</div>` : ''}
           <div class="book-meta"><span>${b.dateRead ? esc(fmtShort(b.dateRead)) : ''}</span>
             ${b.rating ? `<span class="score"><b>${b.rating}</b>/10</span>` : ''}</div>
@@ -448,7 +456,7 @@ function renderBooks() {
     for (const t of tbr) {
       html += `<div class="tbr">
         <button class="tbr-main" data-tbr="${t.id}">
-          ${tiles(t.title, 'sm')}
+          ${bookTitle(t.title, t.titleColor, 'sm')}
           ${t.author ? `<span class="author">${esc(t.author)}</span>` : ''}
           ${t.note ? `<span class="note">${esc(t.note)}</span>` : ''}
         </button>
@@ -463,7 +471,7 @@ function renderBooks() {
 function coverHtml(b, cls = '') {
   if (b.cover) return `<div class="cover ${cls}"><img src="${b.cover}" alt="Cover of ${esc(b.title)}" loading="lazy"></div>`;
   const first = (b.title || '?').trim()[0] || '?';
-  return `<div class="cover empty ${cls}">${tiles(first, 'lg')}</div>`;
+  return `<div class="cover empty ${cls}">${bookTitle(first, b.titleColor, 'initial')}</div>`;
 }
 
 // Shrink a photo to a small JPEG so hundreds of covers fit comfortably on the phone.
@@ -486,13 +494,14 @@ function bookSheet(book, { fromTbr } = {}) {
   const isNew = !book?.id;
   const b = { title: '', author: '', dateRead: today(), rating: 0, cover: '', notes: '', ...book };
   let cover = b.cover, rating = b.rating;
+  const titleColor = b.titleColor || freeTitleColor();
   const coverInner = () => cover ? `<img src="${cover}" alt="">` : `<span>${ICON.camera}<br>Add cover</span>`;
 
   openSheet(`
     <h2 class="sheet-title">${isNew ? 'A book I read' : 'Edit book'}</h2>
     <div class="bk-top">
       <button type="button" class="cover cover-pick${cover ? '' : ' empty'}" data-act="pick-cover" aria-label="Choose cover photo">${coverInner()}</button>
-      <div class="bk-preview">${tiles(b.title || 'Title')}</div>
+      <div class="bk-preview">${bookTitle(b.title || 'Title', titleColor)}</div>
     </div>
     <input type="file" accept="image/*" class="file-in" hidden>
     <button class="link" data-act="rm-cover" ${cover ? '' : 'hidden'}>Remove cover</button>
@@ -518,7 +527,7 @@ function bookSheet(book, { fromTbr } = {}) {
     };
     titleIn.addEventListener('input', () => {
       titleIn.classList.remove('err');
-      $('.bk-preview', sh).innerHTML = tiles(titleIn.value || 'Title');
+      $('.bk-preview', sh).innerHTML = bookTitle(titleIn.value || 'Title', titleColor);
     });
     fileIn.addEventListener('change', async () => {
       const f = fileIn.files[0];
@@ -551,7 +560,7 @@ function bookSheet(book, { fromTbr } = {}) {
           ...b, id: b.id || uid(), title,
           author: $('[name=author]', sh).value.trim(),
           dateRead: $('[name=dateRead]', sh).value || today(),
-          rating, cover, notes: $('[name=notes]', sh).value.trim(),
+          titleColor, rating, cover, notes: $('[name=notes]', sh).value.trim(),
           createdAt: b.createdAt || Date.now(),
         };
         delete rec.note;
@@ -597,7 +606,7 @@ function tbrSheet(item) {
       if (act === 'save') {
         const title = titleIn.value.trim();
         if (!title) { titleIn.classList.add('err'); titleIn.focus(); return; }
-        const rec = { ...t, id: t.id || uid(), title, author: $('[name=author]', sh).value.trim(), note: $('[name=note]', sh).value.trim(), createdAt: t.createdAt || Date.now() };
+        const rec = { ...t, titleColor: t.titleColor || freeTitleColor(), id: t.id || uid(), title, author: $('[name=author]', sh).value.trim(), note: $('[name=note]', sh).value.trim(), createdAt: t.createdAt || Date.now() };
         const i = S.toread.findIndex((x) => x.id === rec.id);
         if (i < 0) S.toread.push(rec); else S.toread[i] = rec;
         await db.put('toread', rec);
@@ -653,7 +662,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 4</p>`;
+    <p class="foot">Diary · version 5</p>`;
 }
 
 async function exportBackup() {
@@ -701,6 +710,7 @@ async function importBackup(file) {
   if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten.`)) return;
   await db.replaceAll(data);
   await load();
+  await colorTitles();
   render();
   toast('Diary restored');
 }
@@ -737,7 +747,7 @@ async function onClick(e) {
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
     const t = S.toread.find((x) => x.id === ds.tbrDone);
-    return bookSheet({ title: t.title, author: t.author }, { fromTbr: t.id });
+    return bookSheet({ title: t.title, author: t.author, titleColor: t.titleColor }, { fromTbr: t.id });
   }
   switch (ds.act) {
     case 'm-prev': return shiftMonth(-1);
@@ -777,6 +787,7 @@ async function init() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && V.tab === 'habits' && !$('.sheet-wrap')) renderHabits();
   });
+  await colorTitles();
   route();
   navigator.storage?.persist?.().catch(() => {});
   registerSW();
