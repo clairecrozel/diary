@@ -62,20 +62,21 @@ function toast(msg) {
 }
 
 /* ================= state ================= */
-const S = { habits: [], checks: new Map(), journal: [], books: [], toread: [], meta: {} };
+const S = { habits: [], checks: new Map(), journal: [], books: [], toread: [], food: [], meta: {} };
 const now = new Date();
-const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read' };
-const TABS = ['habits', 'journal', 'books', 'backup'];
+const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read', food: 'protein' };
+const TABS = ['habits', 'journal', 'books', 'food', 'backup'];
 
 async function load() {
-  const [habits, checks, journal, books, toread, meta] = await Promise.all(
-    ['habits', 'checks', 'journal', 'books', 'toread', 'meta'].map((s) => db.getAll(s))
+  const [habits, checks, journal, books, toread, food, meta] = await Promise.all(
+    ['habits', 'checks', 'journal', 'books', 'toread', 'food', 'meta'].map((s) => db.getAll(s))
   );
   S.habits = habits.sort((a, b) => a.order - b.order);
   S.checks = new Map(checks.map((c) => [c.date, new Set(c.done)]));
   S.journal = journal;
   S.books = books;
   S.toread = toread;
+  S.food = food;
   S.meta = Object.fromEntries(meta.map((r) => [r.key, r.value]));
 }
 
@@ -130,7 +131,7 @@ function route() {
 }
 
 function render() {
-  ({ habits: renderHabits, journal: renderJournal, books: renderBooks, backup: renderBackup })[V.tab]();
+  ({ habits: renderHabits, journal: renderJournal, books: renderBooks, food: renderFood, backup: renderBackup })[V.tab]();
   updateBackupDot();
 }
 
@@ -672,12 +673,69 @@ function tbrSheet(item) {
   });
 }
 
+/* ================= food ================= */
+const FOOD = {
+  protein: { label: 'protein', add: 'Add a protein food', empty: 'No protein foods yet', example: 'e.g. eggs' },
+  avoid: { label: 'glucose crash - avoid', add: 'Add a food to avoid', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
+};
+
+function renderFood() {
+  const cur = FOOD[V.food];
+  const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
+  let html = `<h1 class="page-title">Food</h1>
+    <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
+      `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
+  if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
+  for (const f of items) {
+    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${esc(f.note)}</small>` : ''}</button>`;
+  }
+  html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
+  $('#view').innerHTML = html;
+}
+
+function foodSheet(item) {
+  const isNew = !item;
+  const f = { name: '', note: '', list: V.food, ...item };
+  openSheet(`
+    <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
+    <label class="field"><span>Food</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
+    <label class="field"><span>Note (optional)</span><input name="note" value="${esc(f.note)}" autocomplete="off"></label>
+    ${isNew ? '' : '<button class="link danger" data-act="del">Delete</button>'}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <button class="btn" data-act="save">Save</button>
+    </div>`, (sh, close) => {
+    const nameIn = $('[name=name]', sh);
+    sh.addEventListener('click', async (ev) => {
+      const act = ev.target.closest('[data-act]')?.dataset.act;
+      if (act === 'cancel') close();
+      if (act === 'del') {
+        S.food = S.food.filter((x) => x.id !== f.id);
+        await db.del('food', f.id);
+        close();
+        render();
+      }
+      if (act === 'save') {
+        const name = nameIn.value.trim();
+        if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
+        const rec = { ...f, id: f.id || uid(), name, note: $('[name=note]', sh).value.trim(), createdAt: f.createdAt || Date.now() };
+        const i = S.food.findIndex((x) => x.id === rec.id);
+        if (i < 0) S.food.push(rec); else S.food[i] = rec;
+        await db.put('food', rec);
+        close();
+        render();
+      }
+    });
+    if (isNew) setTimeout(() => nameIn.focus(), 320);
+  });
+}
+
 /* ================= backup ================= */
 function daysSince(iso) {
   return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : Infinity;
 }
 function hasData() {
-  return S.journal.length || S.books.length || S.toread.length || [...S.checks.values()].some((s) => s.size);
+  return S.journal.length || S.books.length || S.toread.length || S.food.length || [...S.checks.values()].some((s) => s.size);
 }
 function updateBackupDot() {
   const due = hasData() && daysSince(S.meta.lastBackup) > 14;
@@ -716,7 +774,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 10</p>`;
+    <p class="foot">Diary · version 11</p>`;
 }
 
 async function exportBackup() {
@@ -724,7 +782,7 @@ async function exportBackup() {
     app: 'diary', version: 1, exportedAt: new Date().toISOString(),
     habits: S.habits,
     checks: [...S.checks].filter(([, s]) => s.size).map(([date, s]) => ({ date, done: [...s] })),
-    journal: S.journal, books: S.books, toread: S.toread,
+    journal: S.journal, books: S.books, toread: S.toread, food: S.food,
   };
   const name = `diary-backup-${today()}.json`;
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -809,13 +867,14 @@ function openSheet(inner, mount, { full = false } = {}) {
 
 /* ================= events ================= */
 async function onClick(e) {
-  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-act]');
+  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-food],[data-act]');
   if (!el) return;
   const ds = el.dataset;
   if (ds.d) return toggleCell(el);
   if (ds.hid) return habitSheet(S.habits.find((h) => h.id === ds.hid));
   if (ds.entry) return entrySheet(S.journal.find((x) => x.id === ds.entry));
   if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
+  if (ds.food) return foodSheet(S.food.find((x) => x.id === ds.food));
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
     const t = S.toread.find((x) => x.id === ds.tbrDone);
@@ -831,6 +890,9 @@ async function onClick(e) {
     case 'bt-tbr': V.books = 'tbr'; return renderBooks();
     case 'add-book': return bookSheet(null);
     case 'add-tbr': return tbrSheet(null);
+    case 'food-protein': V.food = 'protein'; return renderFood();
+    case 'food-avoid': V.food = 'avoid'; return renderFood();
+    case 'add-food': return foodSheet(null);
     case 'export': return exportBackup();
     case 'import': {
       const inp = $('.import-in');

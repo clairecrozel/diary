@@ -1,7 +1,7 @@
 // Storage: everything lives in IndexedDB on the device. Nothing is sent anywhere.
 const NAME = 'diary';
-const VERSION = 1;
-export const STORES = { habits: 'id', checks: 'date', journal: 'id', books: 'id', toread: 'id', meta: 'key' };
+const VERSION = 2;
+export const STORES = { habits: 'id', checks: 'date', journal: 'id', books: 'id', toread: 'id', food: 'id', meta: 'key' };
 
 let dbPromise;
 function open() {
@@ -14,7 +14,10 @@ function open() {
           if (!d.objectStoreNames.contains(store)) d.createObjectStore(store, { keyPath });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        req.result.onversionchange = () => { req.result.close(); dbPromise = undefined; };
+        resolve(req.result);
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -41,7 +44,7 @@ export const del = (store, key) => run(store, 'readwrite', (s) => s.delete(key))
 // Replace all diary data at once (used when restoring a backup).
 export async function replaceAll(data) {
   const d = await open();
-  const names = Object.keys(STORES).filter((n) => n !== 'meta');
+  const names = Object.keys(STORES).filter((n) => n !== 'meta' && Array.isArray(data[n]));
   return new Promise((resolve, reject) => {
     const tx = d.transaction(names, 'readwrite');
     for (const n of names) {

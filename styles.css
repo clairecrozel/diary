@@ -349,6 +349,17 @@ main {
 .e-pin::before { width: 42px; height: 15px; top: -8px; }
 .e-pin.left { float: left; margin: 8px 12px 6px 0; }
 
+/* ---------- food ---------- */
+.food-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 14px; }
+.food-tabs button {
+  min-height: 64px; padding: 8px 12px; border-radius: 14px; font-size: 19px; line-height: 1.25;
+  background: var(--paper-2); color: var(--ink-2);
+}
+.food-tabs .protein.on { background: #cfe9c9; color: var(--ink); box-shadow: inset 0 0 0 2px #7fbf74; }
+.food-tabs .avoid.on { background: #f8d3d6; color: var(--ink); box-shadow: inset 0 0 0 2px #d97b86; }
+.food-item { display: block; width: 100%; text-align: left; padding: 14px 4px; border-bottom: 1px solid var(--hair); font-size: 20px; overflow-wrap: anywhere; }
+.food-item small { display: block; font-size: 15px; color: var(--ink-3); }
+
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }
 .card h2 { font-family: var(--kid); font-weight: 400; font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
