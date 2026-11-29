@@ -360,6 +360,25 @@ main {
 .food-item { display: block; width: 100%; text-align: left; padding: 14px 4px; border-bottom: 1px solid var(--hair); font-size: 20px; overflow-wrap: anywhere; }
 .food-item small { display: block; font-size: 15px; color: var(--ink-3); }
 
+.p-title { font-weight: 400; font-size: 24px; line-height: 1.2; margin: 24px 0 6px; }
+.p-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 17px; }
+.p-table th { font-weight: 400; font-size: 14px; color: var(--ink-3); text-align: left; border-bottom: 1px solid var(--grid); padding: 4px 2px; }
+.p-table td { border-bottom: 1px solid var(--hair); padding: 6px 2px; vertical-align: middle; line-height: 1.25; }
+.p-table th:nth-child(1) { width: 40%; }
+.p-table th:nth-child(2) { width: 40%; text-align: center; }
+.p-table th:nth-child(3) { width: 20%; text-align: right; }
+.p-table td:nth-child(2) { text-align: center; perspective: 500px; }
+.p-table td:nth-child(3) { text-align: right; }
+.flip {
+  width: calc(100% - 8px); min-height: 40px; padding: 5px 6px; border-radius: 10px; line-height: 1.2;
+  background: #e6f2e2; transition: transform .18s ease-in;
+}
+.flip.turning { transform: rotateY(90deg); }
+.flip.back { background: #fff; box-shadow: 0 1px 5px rgba(70, 50, 20, .25); padding: 5px; }
+.flip.back img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
+.flip.back span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 7px; border: 1px dashed var(--ink-3); color: var(--ink-3); font-size: 15px; padding: 4px; }
+.flip.back small { display: block; font-size: 14px; color: var(--ink-2); padding-top: 3px; }
+
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }
 .card h2 { font-family: var(--kid); font-weight: 400; font-size: 26px; line-height: 1.2; margin: 0 0 6px; }

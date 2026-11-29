@@ -679,13 +679,67 @@ const FOOD = {
   avoid: { label: 'glucose crash - avoid', add: 'Add a food to avoid', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
 };
 
+// Protein reference tables: [food, portion, protein, portion photo file].
+// Tapping a portion flips it to its photo; add the file name as a 4th value when there is one.
+const PROTEINS = [
+  ['Meat, poultry & fish', [
+    ['Chicken breast', '100 g cooked', '31 g'], ['Turkey breast', '100 g cooked', '29 g'], ['Lean beef', '100 g cooked', '26 g'],
+    ['Pork tenderloin', '100 g cooked', '27 g'], ['Salmon', '100 g cooked', '22 g'], ['Tuna (canned, drained)', '100 g', '25 g'],
+    ['Prawns', '100 g cooked', '24 g'], ['Cod / white fish', '100 g cooked', '22 g'], ['Sardines', '100 g', '24 g'],
+    ['Mackerel', '100 g cooked', '23 g'], ['Chicken thigh', '100 g cooked, skinless', '26 g'],
+  ]],
+  ['Eggs & dairy', [
+    ['Whole egg', '1 large', '6–7 g'], ['Egg whites', '2 whites', '7 g'], ['Greek yogurt', '200 g', '18–20 g'], ['Skyr', '150 g', '16–17 g'],
+    ['Cottage cheese', '100 g', '11–13 g'], ['Regular yogurt', '200 g', '7–10 g'], ['Cow’s milk', '250 ml', '8 g'],
+    ['Cheddar cheese', '30 g', '7 g'], ['Parmesan', '30 g', '10 g'], ['Mozzarella', '100 g', '22 g'],
+  ]],
+  ['Vegetarian: tofu, beans & legumes', [
+    ['Firm tofu', '150 g', '18–22 g'], ['Tempeh', '100 g', '19–20 g'], ['Edamame (shelled)', '100 g cooked', '12 g'], ['Soy milk', '250 ml', '7–9 g'],
+    ['Lentils', '150 g cooked', '13–14 g'], ['Chickpeas', '150 g cooked', '13 g'], ['Black beans', '150 g cooked', '13 g'],
+    ['Kidney beans', '150 g cooked', '12 g'], ['Seitan', '100 g', '20–25 g'], ['Quinoa', '185 g cooked', '8 g'],
+  ]],
+  ['Nuts, seeds & snacks', [
+    ['Almonds', '30 g handful', '6 g'], ['Peanuts', '30 g handful', '8 g'], ['Pumpkin seeds', '30 g', '9 g'], ['Chia seeds', '30 g', '5 g'],
+    ['Peanut butter', '1 tbsp (16 g)', '4 g'], ['Walnuts', '30 g', '4–5 g'], ['Oats', '40 g dry', '5 g'], ['Roasted chickpeas', '50 g', '10 g'],
+    ['Protein bar', '1 bar', '15–20 g'], ['Whey protein', '1 scoop (30 g)', '20–25 g'],
+  ]],
+];
+
+function proteinTables() {
+  return PROTEINS.map(([section, rows], s) => `
+    <h2 class="p-title">${s + 1}. ${esc(section)}</h2>
+    <table class="p-table">
+      <thead><tr><th scope="col">Food</th><th scope="col">Portion</th><th scope="col">Protein</th></tr></thead>
+      <tbody>${rows.map(([food, portion, protein], r) => `<tr>
+        <td>${esc(food)}</td>
+        <td><button class="flip" data-flip="${s}-${r}" aria-pressed="false" aria-label="${esc(food)}, ${esc(portion)}: show portion photo">${esc(portion)}</button></td>
+        <td>${esc(protein)}</td></tr>`).join('')}</tbody>
+    </table>`).join('') + '<p class="hint">Tap a portion to flip it · nuts and seeds work better as extras than as your main protein</p>';
+}
+
+function flipPortion(btn) {
+  const [s, r] = btn.dataset.flip.split('-').map(Number);
+  const [food, portion, , photo] = PROTEINS[s][1][r];
+  if (btn.classList.contains('turning')) return;
+  btn.classList.add('turning'); // turn edge-on, swap the face, turn back
+  setTimeout(() => {
+    const back = btn.classList.toggle('back');
+    btn.setAttribute('aria-pressed', String(back));
+    btn.innerHTML = !back ? esc(portion)
+      : photo ? `<img src="${photo}" alt="${esc(portion)} of ${esc(food)}"><small>${esc(portion)}</small>`
+      : `<span>photo coming soon</span><small>${esc(portion)}</small>`;
+    btn.classList.remove('turning');
+  }, 180);
+}
+
 function renderFood() {
   const cur = FOOD[V.food];
   const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
   let html = `<h1 class="page-title">Food</h1>
     <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
-  if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
+  if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
+  else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
   for (const f of items) {
     html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${esc(f.note)}</small>` : ''}</button>`;
   }
@@ -774,7 +828,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 11</p>`;
+    <p class="foot">Diary · version 12</p>`;
 }
 
 async function exportBackup() {
@@ -867,13 +921,14 @@ function openSheet(inner, mount, { full = false } = {}) {
 
 /* ================= events ================= */
 async function onClick(e) {
-  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-food],[data-act]');
+  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-food],[data-flip],[data-act]');
   if (!el) return;
   const ds = el.dataset;
   if (ds.d) return toggleCell(el);
   if (ds.hid) return habitSheet(S.habits.find((h) => h.id === ds.hid));
   if (ds.entry) return entrySheet(S.journal.find((x) => x.id === ds.entry));
   if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
+  if (ds.flip) return flipPortion(el);
   if (ds.food) return foodSheet(S.food.find((x) => x.id === ds.food));
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
