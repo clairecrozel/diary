@@ -76,12 +76,36 @@ async function setMeta(key, value) {
   await db.put('meta', { key, value });
 }
 
-async function seed() {
+// Your daily habits. If this list changes, raise HABIT_SET by one so that a phone
+// which already has the app picks up the new list (once) the next time it opens.
+const HABIT_SET = 2;
+const MY_HABITS = ['drink 1.5L water', 'Ginger lemon shot', 'Newa', 'Workout', 'chicken broth', '2 fruits', 'Neck exercise'];
+const STARTER_HABITS = ['meditate', 'exercise 30 mins', 'water plants', 'no cheat meal', 'read a book', 'write in journal'];
+
+async function setUpHabits() {
   const start = `${today().slice(0, 7)}-01`;
-  const names = ['meditate', 'exercise 30 mins', 'water plants', 'no cheat meal', 'read a book', 'write in journal'];
-  S.habits = names.map((name, i) => ({ id: uid(), name, color: PALETTE[i].c, order: i, start, archived: null }));
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  const mine = MY_HABITS.map((name, i) => {
+    const had = S.habits.find((h) => same(h.name, name));
+    return { id: had?.id || uid(), name, color: PALETTE[i].c, order: i, start: had && had.start < start ? had.start : start, archived: null };
+  });
+
+  const others = [];
+  for (const h of S.habits) {
+    if (mine.some((m) => m.id === h.id)) continue;
+    if (!STARTER_HABITS.includes(h.name)) {
+      others.push({ ...h, order: mine.length + others.length }); // habits you added yourself stay
+    } else if ([...S.checks.values()].some((done) => done.has(h.id))) {
+      others.push({ ...h, order: mine.length + others.length, archived: '2000-01-01' }); // only shows in months with ticks
+    } else {
+      await db.del('habits', h.id);
+    }
+  }
+
+  S.habits = [...mine, ...others];
   for (const h of S.habits) await db.put('habits', h);
-  await setMeta('seeded', true);
+  await setMeta('habitSet', HABIT_SET);
 }
 
 /* ================= routing ================= */
@@ -629,7 +653,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 1</p>`;
+    <p class="foot">Diary · version 2</p>`;
 }
 
 async function exportBackup() {
@@ -743,7 +767,7 @@ function registerSW() {
 
 async function init() {
   await load();
-  if (!S.meta.seeded) await seed();
+  if (S.meta.habitSet !== HABIT_SET) await setUpHabits();
   $('#view').addEventListener('click', onClick);
   $('#view').addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-book]')) { e.preventDefault(); e.target.click(); }

@@ -1,6 +1,6 @@
 // Offline support. Serves the app from the phone's cache, then quietly fetches
 // any newer version in the background so the next launch is up to date.
-const CACHE = 'diary-v1';
+const CACHE = 'diary-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'db.js', 'manifest.webmanifest',
   'MrsSaintDelafield.woff2', 'Allison.woff2', 'Jost.woff2',
@@ -9,7 +9,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
