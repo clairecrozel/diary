@@ -455,6 +455,7 @@ function renderBooks() {
     if (!tbr.length) html += `<div class="empty"><span class="hand">Nothing on the pile</span><p>Tap + to save a book you want to read.</p></div>`;
     for (const t of tbr) {
       html += `<div class="tbr">
+        ${coverHtml(t)}
         <button class="tbr-main" data-tbr="${t.id}">
           ${bookTitle(t.title, t.titleColor, 'sm')}
           ${t.author ? `<span class="author">${esc(t.author)}</span>` : ''}
@@ -662,7 +663,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 5</p>`;
+    <p class="foot">Diary · version 6</p>`;
 }
 
 async function exportBackup() {
@@ -747,7 +748,7 @@ async function onClick(e) {
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
     const t = S.toread.find((x) => x.id === ds.tbrDone);
-    return bookSheet({ title: t.title, author: t.author, titleColor: t.titleColor }, { fromTbr: t.id });
+    return bookSheet({ title: t.title, author: t.author, titleColor: t.titleColor, cover: t.cover || '' }, { fromTbr: t.id });
   }
   switch (ds.act) {
     case 'm-prev': return shiftMonth(-1);
