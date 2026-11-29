@@ -653,7 +653,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 2</p>`;
+    <p class="foot">Diary · version 4</p>`;
 }
 
 async function exportBackup() {
