@@ -758,13 +758,82 @@ function flipPortion(btn) {
   }, 180);
 }
 
-/* Notes keep their line breaks; lines starting with "• " show as bullets. */
-function noteHtml(note) {
-  return note.split('\n').map((l) => `<span class="n-line${l.startsWith('• ') ? ' bullet' : ''}">${esc(l) || '&nbsp;'}</span>`).join('');
+/* Notes keep their line breaks; lines starting with "• " show as bullets.
+   Colours are kept beside the text in `ink`: one digit per character, 0 = normal. */
+const INKS = [
+  { name: 'black', c: '#2b2926' }, { name: 'red', c: '#d7372f' }, { name: 'orange', c: '#e06a12' }, { name: 'green', c: '#2e8b57' },
+  { name: 'blue', c: '#1f5f9e' }, { name: 'purple', c: '#8a4bb0' }, { name: 'pink', c: '#d6457f' },
+];
+const fitInk = (ink, n) => (ink || '').slice(0, n).padEnd(n, '0');
+
+function inkHtml(text, ink) {
+  let html = '';
+  for (let i = 0, j = 0; i < text.length; i = j) {
+    for (j = i + 1; j < text.length && ink[j] === ink[i]; j++);
+    const part = esc(text.slice(i, j));
+    html += ink[i] !== '0' && INKS[ink[i]] ? `<span style="color:${INKS[ink[i]].c}">${part}</span>` : part;
+  }
+  return html;
+}
+
+function noteHtml(note, ink) {
+  const colours = fitInk(ink, note.length);
+  let at = 0;
+  return note.split('\n').map((l) => {
+    const html = inkHtml(l, colours.slice(at, at + l.length));
+    at += l.length + 1;
+    return `<span class="n-line${l.startsWith('• ') ? ' bullet' : ''}">${html || '&nbsp;'}</span>`;
+  }).join('');
+}
+
+// Colour picker for a notes box. The coloured text is drawn underneath the (see-through) box.
+// Select words and tap a colour, or tap a colour and then type.
+function inkNotes(box, mirror, bar, startInk) {
+  let text = box.value, ink = fitInk(startInk, text.length), pen = null;
+  const draw = () => { mirror.innerHTML = inkHtml(text, ink) + '\u200b'; };
+  // Call after any change to the text, so each colour stays with its characters.
+  const sync = () => {
+    const now = box.value;
+    if (now === text) return;
+    // A same-length swap ("- " becoming a bullet) keeps the colours as they are.
+    if (now.length === text.length) { text = now; draw(); return; }
+    const caret = box.selectionStart;
+    let tail = 0;
+    while (tail < now.length - caret && tail < text.length && now[now.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
+    let head = 0;
+    while (head < now.length - tail && head < text.length - tail && now[head] === text[head]) head++;
+    const added = now.length - head - tail;
+    let colour = head ? ink[head - 1] : '0';
+    if (pen && pen.at === head) { colour = pen.colour; pen.at = head + added; }
+    ink = ink.slice(0, head) + colour.repeat(added) + ink.slice(text.length - tail);
+    text = now;
+    draw();
+  };
+  box.addEventListener('input', sync);
+  bar.addEventListener('pointerdown', (e) => e.preventDefault()); // keeps the selection and keyboard
+  bar.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-ink]');
+    if (!sw) return;
+    const c = sw.dataset.ink, a = box.selectionStart, b = box.selectionEnd;
+    if (a === b) pen = { colour: c, at: a };
+    else { ink = ink.slice(0, a) + c.repeat(b - a) + ink.slice(b); pen = null; draw(); }
+    bar.querySelectorAll('[data-ink]').forEach((x) => x.classList.toggle('on', x === sw));
+    box.focus();
+  });
+  draw();
+  return {
+    sync,
+    // The colours that go with the trimmed text, or '' when nothing is coloured.
+    value: () => {
+      const lead = text.length - text.trimStart().length;
+      const out = ink.slice(lead, lead + text.trim().length);
+      return /[1-9]/.test(out) ? out : '';
+    },
+  };
 }
 
 // Typing "- " starts a bullet, Return carries it on, Return on an empty bullet ends the list.
-function bulletNotes(box, btn) {
+function bulletNotes(box, btn, changed) {
   const lineStart = (at) => box.value.lastIndexOf('\n', at - 1) + 1;
   box.addEventListener('beforeinput', (e) => {
     if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
@@ -774,6 +843,7 @@ function bulletNotes(box, btn) {
     e.preventDefault();
     if (a === b && a === from + 2 && (box.value[a] ?? '\n') === '\n') box.setRangeText('', from, a, 'end');
     else box.setRangeText('\n• ', a, b, 'end');
+    changed();
   });
   box.addEventListener('input', () => {
     const at = box.selectionStart;
@@ -781,6 +851,7 @@ function bulletNotes(box, btn) {
     if (at < from + 2 || !/^[-*] /.test(box.value.slice(from, from + 2))) return;
     box.setRangeText('• ', from, from + 2);
     box.setSelectionRange(at, at);
+    changed();
   });
   btn.addEventListener('pointerdown', (e) => e.preventDefault()); // keeps the keyboard open
   btn.addEventListener('click', () => {
@@ -788,14 +859,22 @@ function bulletNotes(box, btn) {
     const from = a ? lineStart(a) : 0;
     const next = box.value.indexOf('\n', b);
     const to = next < 0 ? box.value.length : next;
-    const lines = box.value.slice(from, to).split('\n');
-    const remove = lines.every((l) => l.startsWith('• '));
-    const text = lines.map((l) => (remove ? l.slice(2) : l.startsWith('• ') ? l : `• ${l}`)).join('\n');
-    const shift = text.length - (to - from);
-    box.setRangeText(text, from, to);
+    const starts = [from];
+    for (let i = from; i < to; i++) if (box.value[i] === '\n') starts.push(i + 1);
+    const remove = starts.every((i) => box.value.startsWith('• ', i));
+    let end = to, first = 0;
+    for (const i of [...starts].reverse()) {
+      if (!remove && box.value.startsWith('• ', i)) continue;
+      box.setRangeText(remove ? '' : '• ', i, remove ? i + 2 : i);
+      const shift = remove ? -2 : 2;
+      box.setSelectionRange(i + Math.max(shift, 0), i + Math.max(shift, 0));
+      changed();
+      end += shift;
+      if (i === from) first = shift;
+    }
     box.focus();
-    if (a === b) box.setSelectionRange(Math.max(from, a + shift), Math.max(from, a + shift));
-    else box.setSelectionRange(from, from + text.length);
+    if (a === b) { const at = Math.max(from, a + first); box.setSelectionRange(at, at); }
+    else box.setSelectionRange(from, end);
   });
 }
 
@@ -808,7 +887,7 @@ function renderFood() {
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
   else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
   for (const f of items) {
-    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note)}</small>` : ''}</button>`;
+    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
   }
   html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
@@ -820,15 +899,21 @@ function foodSheet(item) {
   openSheet(`
     <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
     <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
-    <label class="field"><span>Notes (optional)</span><textarea name="note" rows="9">${esc(f.note)}</textarea></label>
-    <button type="button" class="pill bullet-btn">• Bullet</button>
+    <label class="field"><span>Notes (optional)</span>
+      <div class="ink-box"><div class="ink-mirror" aria-hidden="true"></div><textarea name="note" rows="7">${esc(f.note)}</textarea></div></label>
+    <div class="note-tools">
+      <button type="button" class="pill bullet-btn">• Bullet</button>
+      <div class="inks" role="group" aria-label="Text colour">${INKS.map((k, i) => `<button type="button" class="ink-sw" data-ink="${i}" style="--c:${k.c}" aria-label="${k.name} text"></button>`).join('')}</div>
+    </div>
     ${isNew ? '' : '<button class="link danger" data-act="del">Delete</button>'}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="cancel">Cancel</button>
       <button class="btn" data-act="save">Save</button>
     </div>`, (sh, close) => {
     const nameIn = $('[name=name]', sh);
-    bulletNotes($('[name=note]', sh), $('.bullet-btn', sh));
+    const noteIn = $('[name=note]', sh);
+    const colours = inkNotes(noteIn, $('.ink-mirror', sh), $('.inks', sh), f.ink);
+    bulletNotes(noteIn, $('.bullet-btn', sh), colours.sync);
     sh.addEventListener('click', async (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') close();
@@ -841,7 +926,7 @@ function foodSheet(item) {
       if (act === 'save') {
         const name = nameIn.value.trim();
         if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
-        const rec = { ...f, id: f.id || uid(), name, note: $('[name=note]', sh).value.trim(), createdAt: f.createdAt || Date.now() };
+        const rec = { ...f, id: f.id || uid(), name, note: noteIn.value.trim(), ink: colours.value(), createdAt: f.createdAt || Date.now() };
         const i = S.food.findIndex((x) => x.id === rec.id);
         if (i < 0) S.food.push(rec); else S.food[i] = rec;
         await db.put('food', rec);
@@ -897,7 +982,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 15</p>`;
+    <p class="foot">Diary · version 16</p>`;
 }
 
 async function exportBackup() {
