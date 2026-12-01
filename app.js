@@ -758,6 +758,47 @@ function flipPortion(btn) {
   }, 180);
 }
 
+/* Notes keep their line breaks; lines starting with "• " show as bullets. */
+function noteHtml(note) {
+  return note.split('\n').map((l) => `<span class="n-line${l.startsWith('• ') ? ' bullet' : ''}">${esc(l) || '&nbsp;'}</span>`).join('');
+}
+
+// Typing "- " starts a bullet, Return carries it on, Return on an empty bullet ends the list.
+function bulletNotes(box, btn) {
+  const lineStart = (at) => box.value.lastIndexOf('\n', at - 1) + 1;
+  box.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph') return;
+    const { selectionStart: a, selectionEnd: b } = box;
+    const from = a ? lineStart(a) : 0;
+    if (!box.value.startsWith('• ', from) || a < from + 2) return;
+    e.preventDefault();
+    if (a === b && a === from + 2 && (box.value[a] ?? '\n') === '\n') box.setRangeText('', from, a, 'end');
+    else box.setRangeText('\n• ', a, b, 'end');
+  });
+  box.addEventListener('input', () => {
+    const at = box.selectionStart;
+    const from = at ? lineStart(at) : 0;
+    if (at < from + 2 || !/^[-*] /.test(box.value.slice(from, from + 2))) return;
+    box.setRangeText('• ', from, from + 2);
+    box.setSelectionRange(at, at);
+  });
+  btn.addEventListener('pointerdown', (e) => e.preventDefault()); // keeps the keyboard open
+  btn.addEventListener('click', () => {
+    const a = box.selectionStart, b = box.selectionEnd;
+    const from = a ? lineStart(a) : 0;
+    const next = box.value.indexOf('\n', b);
+    const to = next < 0 ? box.value.length : next;
+    const lines = box.value.slice(from, to).split('\n');
+    const remove = lines.every((l) => l.startsWith('• '));
+    const text = lines.map((l) => (remove ? l.slice(2) : l.startsWith('• ') ? l : `• ${l}`)).join('\n');
+    const shift = text.length - (to - from);
+    box.setRangeText(text, from, to);
+    box.focus();
+    if (a === b) box.setSelectionRange(Math.max(from, a + shift), Math.max(from, a + shift));
+    else box.setSelectionRange(from, from + text.length);
+  });
+}
+
 function renderFood() {
   const cur = FOOD[V.food];
   const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
@@ -767,7 +808,7 @@ function renderFood() {
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
   else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
   for (const f of items) {
-    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${esc(f.note)}</small>` : ''}</button>`;
+    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note)}</small>` : ''}</button>`;
   }
   html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
@@ -779,13 +820,15 @@ function foodSheet(item) {
   openSheet(`
     <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
     <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
-    <label class="field"><span>Note (optional)</span><input name="note" value="${esc(f.note)}" autocomplete="off"></label>
+    <label class="field"><span>Notes (optional)</span><textarea name="note" rows="9">${esc(f.note)}</textarea></label>
+    <button type="button" class="pill bullet-btn">• Bullet</button>
     ${isNew ? '' : '<button class="link danger" data-act="del">Delete</button>'}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="cancel">Cancel</button>
       <button class="btn" data-act="save">Save</button>
     </div>`, (sh, close) => {
     const nameIn = $('[name=name]', sh);
+    bulletNotes($('[name=note]', sh), $('.bullet-btn', sh));
     sh.addEventListener('click', async (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') close();
@@ -854,7 +897,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 14</p>`;
+    <p class="foot">Diary · version 15</p>`;
 }
 
 async function exportBackup() {
