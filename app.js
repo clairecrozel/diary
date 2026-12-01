@@ -701,6 +701,8 @@ function tbrSheet(item) {
 const FOOD = {
   protein: { label: 'protein', add: 'Add a protein food', empty: 'No protein foods yet', example: 'e.g. eggs' },
   avoid: { label: 'glucose crash - avoid', add: 'Add a food to avoid', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
+  hair: { label: 'Hair', field: 'Product or tip', add: 'Add to Hair', empty: 'Nothing for hair yet', example: 'e.g. hair mask' },
+  skin: { label: 'Skin', field: 'Product or tip', add: 'Add to Skin', empty: 'Nothing for skin yet', example: 'e.g. sunscreen' },
 };
 
 // Protein reference tables: [food, portion, protein, portion photo file].
@@ -759,7 +761,7 @@ function flipPortion(btn) {
 function renderFood() {
   const cur = FOOD[V.food];
   const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
-  let html = `<h1 class="page-title">Food</h1>
+  let html = `<h1 class="page-title">Food &amp; Beauty</h1>
     <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
@@ -776,7 +778,7 @@ function foodSheet(item) {
   const f = { name: '', note: '', list: V.food, ...item };
   openSheet(`
     <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
-    <label class="field"><span>Food</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
+    <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
     <label class="field"><span>Note (optional)</span><input name="note" value="${esc(f.note)}" autocomplete="off"></label>
     ${isNew ? '' : '<button class="link danger" data-act="del">Delete</button>'}
     <div class="sheet-actions">
@@ -852,7 +854,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 13</p>`;
+    <p class="foot">Diary · version 14</p>`;
 }
 
 async function exportBackup() {
@@ -972,6 +974,8 @@ async function onClick(e) {
     case 'add-tbr': return tbrSheet(null);
     case 'food-protein': V.food = 'protein'; return renderFood();
     case 'food-avoid': V.food = 'avoid'; return renderFood();
+    case 'food-hair': V.food = 'hair'; return renderFood();
+    case 'food-skin': V.food = 'skin'; return renderFood();
     case 'add-food': return foodSheet(null);
     case 'export': return exportBackup();
     case 'import': {
