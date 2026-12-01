@@ -65,7 +65,7 @@ function toast(msg) {
 const S = { habits: [], checks: new Map(), journal: [], books: [], toread: [], food: [], meta: {} };
 const now = new Date();
 const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read', food: 'protein' };
-const TABS = ['habits', 'journal', 'books', 'food', 'backup'];
+const TABS = ['habits', 'brain', 'journal', 'books', 'food', 'backup'];
 
 async function load() {
   const [habits, checks, journal, books, toread, food, meta] = await Promise.all(
@@ -117,6 +117,28 @@ async function setUpHabits() {
   await setMeta('habitSet', HABIT_SET);
 }
 
+// The two daily trackers. A habit without a group belongs to Daily Health.
+const TRACKERS = { habits: { group: 'health', title: 'Daily Health' }, brain: { group: 'brain', title: 'Daily Brain' } };
+const groupOf = (h) => h.group || 'health';
+const BRAIN_HABITS = [
+  ['brain-theo', '30mn quality time with Theo', 'sky'], ['brain-hugo', 'Discuss politics with Hugo', 'lilac'],
+  ['brain-cards', 'Russell Brand flashcards', 'butter'], ['brain-tbd', 'TBD', 'mint'],
+];
+
+// Adds the Daily Brain columns once; after that you can rename or delete them.
+async function setUpBrain() {
+  if (!S.habits.some((h) => h.group === 'brain')) {
+    const start = `${today().slice(0, 7)}-01`;
+    const first = Math.max(-1, ...S.habits.map((h) => h.order)) + 1;
+    for (const [i, [id, name, color]] of BRAIN_HABITS.entries()) {
+      const rec = { id, name, color: PALETTE.find((p) => p.name === color).c, order: first + i, start, archived: null, group: 'brain' };
+      S.habits.push(rec);
+      await db.put('habits', rec);
+    }
+  }
+  await setMeta('brainSet', 1);
+}
+
 /* ================= routing ================= */
 function route() {
   const t = location.hash.slice(1);
@@ -127,11 +149,11 @@ function route() {
   });
   render();
   window.scrollTo(0, 0);
-  if (V.tab === 'habits') scrollToToday();
+  if (TRACKERS[V.tab]) scrollToToday();
 }
 
 function render() {
-  ({ habits: renderHabits, journal: renderJournal, books: renderBooks, food: renderFood, backup: renderBackup })[V.tab]();
+  ({ habits: renderHabits, brain: renderHabits, journal: renderJournal, books: renderBooks, food: renderFood, backup: renderBackup })[V.tab]();
   updateBackupDot();
 }
 
@@ -148,7 +170,9 @@ function monthCount(id, y, m) {
 // A habit shows in a month if it was being tracked then (or has ticks that month).
 function habitsFor(y, m) {
   const mk = monthKey(y, m);
+  const { group } = TRACKERS[V.tab];
   return S.habits.filter((h) => {
+    if (groupOf(h) !== group) return false;
     if (h.start.slice(0, 7) <= mk && (!h.archived || h.archived.slice(0, 7) >= mk)) return true;
     return monthCount(h.id, y, m) > 0;
   });
@@ -190,7 +214,7 @@ function renderHabits() {
 
   $('#view').innerHTML = `
     <header class="habit-head">
-      <h1 class="page-title">Daily Habit</h1>
+      <h1 class="page-title">${TRACKERS[V.tab].title}</h1>
       <div class="my">
         <div class="my-line"><span class="lbl">Month</span><span class="val">${MONTHS[m]}</span></div>
         <div class="my-line"><span class="lbl">Year</span><span class="val">${y}</span></div>
@@ -201,7 +225,7 @@ function renderHabits() {
         </div>
       </div>
     </header>
-    <table class="hgrid">
+    <table class="hgrid ${TRACKERS[V.tab].group}">
       <colgroup><col class="c-day">${hs.map(() => '<col>').join('')}<col></colgroup>
       <thead><tr>${head}</tr></thead>
       <tbody>${rows}</tbody>
@@ -284,7 +308,7 @@ function habitSheet(habit) {
           // Start in the month being viewed, so you can add habits to earlier months too.
           const viewStart = `${monthKey(V.y, V.m)}-01`;
           const start = viewStart < today() ? viewStart : `${today().slice(0, 7)}-01`;
-          const rec = { id: uid(), name, color, order: Math.max(-1, ...S.habits.map((x) => x.order)) + 1, start, archived: null };
+          const rec = { id: uid(), name, color, order: Math.max(-1, ...S.habits.map((x) => x.order)) + 1, start, archived: null, group: TRACKERS[V.tab].group };
           S.habits.push(rec);
           await db.put('habits', rec);
         } else {
@@ -828,7 +852,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 12</p>`;
+    <p class="foot">Diary · version 13</p>`;
 }
 
 async function exportBackup() {
@@ -893,6 +917,7 @@ async function importBackup(file) {
   if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten.`)) return;
   await db.replaceAll(data);
   await load();
+  await setUpBrain(); // older backups have no Daily Brain columns
   await colorTitles();
   await pinEntries();
   render();
@@ -974,8 +999,9 @@ async function init() {
   window.addEventListener('hashchange', route);
   // When the app is reopened on a new day, move "today" along.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && V.tab === 'habits' && !$('.sheet-wrap')) renderHabits();
+    if (!document.hidden && TRACKERS[V.tab] && !$('.sheet-wrap')) renderHabits();
   });
+  if (!S.meta.brainSet) await setUpBrain();
   await colorTitles();
   await loadPins();
   await pinEntries();

@@ -1,6 +1,6 @@
 # Diary
 
-A free diary app for your phone: **Habits** (monthly tick-off grid), **Journal**, **Books** (read and to-read), and **Backup**.
+A free diary app for your phone: **Daily Health** and **Daily Brain** (monthly tick-off grids), **Journal**, **Books** (read and to-read), and **Backup**.
 It is a web app you install on your home screen. Your entries are stored only on your phone; nothing is uploaded.
 
 ## Live app

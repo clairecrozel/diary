@@ -142,6 +142,8 @@ main {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 138px;
 }
 .add-h .vt { color: var(--ink-3); }
+/* Daily Brain has few, wide columns, so long names run onto a second line. */
+.hgrid.brain .vt { white-space: normal; height: 138px; margin: 0 auto; width: max-content; max-width: 100%; }
 
 .day { height: 34px; padding-left: 3px !important; font-size: 16px; white-space: nowrap; }
 .day span { display: inline-block; min-width: 16px; text-align: center; }
