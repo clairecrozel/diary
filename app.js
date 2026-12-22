@@ -216,7 +216,7 @@ function renderHabits() {
   const hs = habitsFor(y, m);
   const isCurrent = monthKey(y, m) === t.slice(0, 7);
 
-  const head = `<th class="day-h" scope="col">DAY</th>`
+  const head = `<th class="day-h" scope="col">Day</th>`
     + hs.map((h) => `<th class="col-h" scope="col" data-hid="${h.id}"><span class="vt">${esc(h.name)}</span></th>`).join('')
     + `<th class="col-h add-h" scope="col" data-act="add-habit"><span class="vt">+ add a habit</span></th>`;
 
@@ -1035,7 +1035,7 @@ function renderRoadmaps() {
     html += `<button class="mile" data-mile="${m.id}">
       <span class="m-dot">${i + 1}</span>
       <span class="m-pic">${m.image ? `<span class="taped"><img src="${m.image}" alt="" loading="lazy"></span>` : ''}</span>
-      <span class="m-text"><small class="${m.when ? '' : 'todo'}">${esc(m.when) || 'Date'}</small><b class="${m.name ? '' : 'todo'}">${esc(m.name) || 'Milestone name'}</b></span>
+      <span class="m-text"><small class="${m.when ? '' : 'todo'}">${esc(m.when) || 'Date'}</small><b class="${m.name ? (m.name.includes('• ') ? 'list' : '') : 'todo'}">${m.name ? noteHtml(m.name) : 'Milestone name'}</b></span>
     </button>`;
   });
   html += `<svg class="road-tip" viewBox="0 0 40 34" aria-hidden="true"><path d="M20 0C19.4 10 20.5 20 20 31M6 16C11 21 16 26 20 31.5C24 26 29 20.500 34.500 15.500"/></svg></div>
@@ -1056,7 +1056,8 @@ function mileSheet(item) {
   openSheet(`
     <h2 class="sheet-title">${isNew ? 'New milestone' : 'Edit milestone'}</h2>
     <label class="field"><span>Date</span><input class="pen" name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
-    <label class="field"><span>Milestone name</span><input class="pen" name="name" value="${esc(m.name)}" autocomplete="off"></label>
+    <label class="field"><span>Milestone name</span><textarea name="name" rows="4">${esc(m.name)}</textarea></label>
+    <div class="note-tools"><button type="button" class="pill bullet-btn">• Bullet</button></div>
     <button type="button" class="m-pick" data-act="pick" aria-label="Choose a picture">${picInner()}</button>
     <input type="file" accept="image/*" class="file-in" hidden>
     <button class="link" data-act="rm-pic" ${image ? '' : 'hidden'}>Remove picture</button>
@@ -1071,6 +1072,7 @@ function mileSheet(item) {
       <button class="btn" data-act="save">Save</button>
     </div>`, (sh, close) => {
     const nameIn = $('[name=name]', sh), whenIn = $('[name=when]', sh), fileIn = $('.file-in', sh);
+    bulletNotes(nameIn, $('.bullet-btn', sh), () => {});
     const showPic = () => { $('.m-pick', sh).innerHTML = picInner(); $('[data-act=rm-pic]', sh).hidden = !image; };
     fileIn.addEventListener('change', async () => {
       const f = fileIn.files[0];
@@ -1091,7 +1093,7 @@ function mileSheet(item) {
         for (const [n, x] of list.entries()) if (x.order !== n) await save({ ...x, order: n });
         renderRoadmaps();
       }
-      if (act === 'del' && confirm(`Delete “${m.name || 'this milestone'}”? This can’t be undone.`)) {
+      if (act === 'del' && confirm(`Delete “${m.name.split('\n')[0].replace('• ', '') || 'this milestone'}”? This can’t be undone.`)) {
         if (m.id.startsWith(`${m.list}-`)) await save({ ...m, name: '', when: '', image: '', gone: true }); // remembers not to show it again
         else {
           S.food = S.food.filter((x) => x.id !== m.id);
@@ -1101,7 +1103,7 @@ function mileSheet(item) {
         render();
       }
       if (act === 'save') {
-        const name = nameIn.value.trim(), when = whenIn.value.trim();
+        const name = nameIn.value.replace(/(^|\n)•\s*$/, '').trim(), when = whenIn.value.trim();
         if (isNew && !name) { nameIn.classList.add('err'); nameIn.focus(); return; }
         const cur = milestones().find((x) => x.id === m.id); // its place may have moved
         const rec = { ...m, ...cur, id: m.id || uid(), name, when, image, createdAt: m.createdAt ?? Date.now() };
@@ -1161,7 +1163,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 21</p>`;
+    <p class="foot">Diary · version 22</p>`;
   showSync();
 }
 
