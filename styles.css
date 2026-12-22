@@ -362,14 +362,19 @@ main {
 .food-tabs .avoid.on { background: #f8d3d6; color: var(--ink); box-shadow: inset 0 0 0 2px #d97b86; }
 .food-tabs .hair.on { background: #e3d8f6; color: var(--ink); box-shadow: inset 0 0 0 2px #a58bd6; }
 .food-tabs .skin.on { background: #fbe0cb; color: var(--ink); box-shadow: inset 0 0 0 2px #e39a66; }
-/* The four Food & Beauty buttons use the same chunky capitals as the book titles. */
-.food-tabs:not(.road-tabs) button { font: 900 25px/1.05 "Cutout", Impact, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+/* The Food & Beauty and Roadmaps buttons use the same chunky capitals as the book titles. */
+.food-tabs button { font: 900 25px/1.05 "Cutout", Impact, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
 .food-tabs .protein, .food-tabs .protein.on { color: #5d7d1f; }
 .food-tabs .avoid, .food-tabs .avoid.on { color: #d7372f; }
 .food-tabs .hair, .food-tabs .hair.on { color: #8a4bb0; }
-.food-tabs .skin, .food-tabs .skin.on { color: #c4560c; }
-.food-item { display: block; width: 100%; text-align: left; padding: 14px 4px; border-bottom: 1px solid var(--hair); font-size: 20px; overflow-wrap: anywhere; }
+.food-tabs .skin, .food-tabs .skin.on, .food-tabs .art, .food-tabs .art.on { color: #c4560c; }
+.food-tabs .podcast, .food-tabs .podcast.on { color: #1f5f9e; }
+.food-item { display: flow-root; width: 100%; text-align: left; padding: 22px 4px 16px; border-bottom: 1px solid var(--hair); font-size: 20px; overflow-wrap: anywhere; }
 .food-item small { display: block; margin-top: 4px; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+.f-name { font-size: 23px; line-height: 1.2; }
+.f-pin { float: right; width: 40%; max-width: 200px; margin: 2px 0 6px 16px; }
+.f-pin.left { float: left; margin: 2px 16px 6px 0; }
+.f-pin img { min-height: 130px; background: var(--paper-2); }
 .n-line { display: block; }
 .n-line.bullet { padding-left: .9em; text-indent: -.9em; }
 .note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
@@ -411,9 +416,9 @@ main {
 
 /* ---------- roadmaps ---------- */
 .food-tabs.road-tabs { margin-bottom: 22px; }
-.road-tabs button { font-size: 22px; }
-.road-tabs .art.on { background: #fbe0cb; color: var(--ink); box-shadow: inset 0 0 0 2px #e39a66; }
-.road-tabs .podcast.on { background: #d3e6f6; color: var(--ink); box-shadow: inset 0 0 0 2px #7fb0db; }
+.food-tabs.road-tabs button { font-size: 30px; }
+.road-tabs .art.on { background: #fbe0cb; box-shadow: inset 0 0 0 2px #e39a66; }
+.road-tabs .podcast.on { background: #d3e6f6; box-shadow: inset 0 0 0 2px #7fb0db; }
 .road { --dot: #f6b07e; position: relative; padding-bottom: 32px; }
 .road.podcast { --dot: #94c4ec; }
 /* The arrow: a slightly wobbly pen line behind the milestones, with its tip at the end. */

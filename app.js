@@ -391,15 +391,20 @@ function habitSheet(habit) {
 
 /* ================= journal ================= */
 // Each entry gets one picture from the Pinterest board (listed in pins.json).
-let PINS = [];
+let PINS = [], FOOD_PINS = []; // from the boards "journal inspo" and "Journal inspo 2"
 async function loadPins() {
-  try { PINS = (await (await fetch('pins.json')).json()).pins.filter((u) => u.startsWith('https://i.pinimg.com/')); } catch { PINS = []; }
+  try {
+    const all = await (await fetch('pins.json')).json();
+    const safe = (list) => (list || []).filter((u) => u.startsWith('https://i.pinimg.com/'));
+    PINS = safe(all.pins);
+    FOOD_PINS = safe(all.food);
+  } catch { PINS = []; FOOD_PINS = []; }
 }
 // A picture used by the fewest entries, picked at random among those.
-function nextPin(not) {
-  const pool = PINS.filter((p) => p !== not);
+function nextPin(not, pins = PINS, inUse = S.journal.map((x) => x.pin)) {
+  const pool = pins.filter((p) => p !== not);
   if (!pool.length) return not;
-  const uses = (p) => S.journal.filter((x) => x.pin === p).length;
+  const uses = (p) => inUse.filter((x) => x === p).length;
   const least = Math.min(...pool.map(uses));
   const best = pool.filter((p) => uses(p) === least);
   return best[Math.floor(Math.random() * best.length)];
@@ -740,9 +745,9 @@ function tbrSheet(item) {
 /* ================= food ================= */
 const FOOD = {
   protein: { label: 'protein', add: 'Add a protein food', empty: 'No protein foods yet', example: 'e.g. eggs' },
-  avoid: { label: 'glucose crash - avoid', add: 'Add a food to avoid', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
-  hair: { label: 'Hair', field: 'Product or tip', add: 'Add to Hair', empty: 'Nothing for hair yet', example: 'e.g. hair mask' },
-  skin: { label: 'Skin', field: 'Product or tip', add: 'Add to Skin', empty: 'Nothing for skin yet', example: 'e.g. sunscreen' },
+  avoid: { label: 'glucose crash - avoid', field: 'Section title', add: 'New section', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
+  hair: { label: 'Hair', field: 'Section title', add: 'New section in Hair', empty: 'Nothing for hair yet', example: 'e.g. hair mask' },
+  skin: { label: 'Skin', field: 'Section title', add: 'New section in Skin', empty: 'Nothing for skin yet', example: 'e.g. sunscreen' },
 };
 
 // Protein reference tables: [food, portion, protein, portion photo file].
@@ -918,6 +923,15 @@ function bulletNotes(box, btn, changed) {
   });
 }
 
+// Every section has a picture. One written before pictures existed always shows the same one,
+// worked out from its id, so nothing needs saving (pin: '' means the picture was removed).
+function foodPin(f) {
+  if (f.pin !== undefined) return f.pin;
+  const score = (p) => [...(f.id + p)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  return FOOD_PINS.reduce((best, p) => (!best || score(p) > score(best) ? p : best), '');
+}
+const nextFoodPin = (not) => nextPin(not, FOOD_PINS, S.food.map(foodPin)) || '';
+
 function renderFood() {
   const cur = FOOD[V.food];
   const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
@@ -926,8 +940,9 @@ function renderFood() {
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
   else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
-  for (const f of items) {
-    html += `<button class="food-item" data-food="${f.id}"><span>${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
+  for (const [i, f] of items.entries()) {
+    const pin = foodPin(f);
+    html += `<button class="food-item" data-food="${f.id}">${pin ? `<span class="f-pin${i % 2 ? ' left' : ''}"><span class="taped"><img src="${esc(pin)}" alt="" loading="lazy"></span></span>` : ''}<span class="f-name">${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
   }
   html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
@@ -936,6 +951,7 @@ function renderFood() {
 function foodSheet(item) {
   const isNew = !item;
   const f = { name: '', note: '', list: V.food, ...item };
+  let pin = isNew ? nextFoodPin() : foodPin(f);
   openSheet(`
     <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
     <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
@@ -944,6 +960,11 @@ function foodSheet(item) {
     <div class="note-tools">
       <button type="button" class="pill bullet-btn">• Bullet</button>
       <div class="inks" role="group" aria-label="Text colour">${INKS.map((k, i) => `<button type="button" class="ink-sw" data-ink="${i}" style="--c:${k.c}" aria-label="${k.name} text"></button>`).join('')}</div>
+    </div>
+    <div class="m-pick"></div>
+    <div class="pin-btns">
+      <button type="button" class="link" data-act="pin-next">Change picture</button>
+      <button type="button" class="link" data-act="pin-none">Remove picture</button>
     </div>
     ${isNew ? '' : '<button class="link danger" data-act="del">Delete</button>'}
     <div class="sheet-actions">
@@ -954,9 +975,18 @@ function foodSheet(item) {
     const noteIn = $('[name=note]', sh);
     const colours = inkNotes(noteIn, $('.ink-mirror', sh), $('.inks', sh), f.ink);
     bulletNotes(noteIn, $('.bullet-btn', sh), colours.sync);
+    const showPin = () => {
+      $('.m-pick', sh).hidden = !pin;
+      $('.m-pick', sh).innerHTML = pin ? `<span class="taped"><img src="${esc(pin)}" alt="Section picture"></span>` : '';
+      $('[data-act=pin-next]', sh).textContent = pin ? 'Change picture' : 'Add a picture';
+      $('[data-act=pin-next]', sh).hidden = !FOOD_PINS.length;
+      $('[data-act=pin-none]', sh).hidden = !pin;
+    };
+    showPin();
     sh.addEventListener('click', async (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') close();
+      if (act === 'pin-next' || act === 'pin-none') { pin = act === 'pin-next' ? nextFoodPin(pin) : ''; showPin(); }
       if (act === 'del') {
         S.food = S.food.filter((x) => x.id !== f.id);
         await db.del('food', f.id);
@@ -966,7 +996,7 @@ function foodSheet(item) {
       if (act === 'save') {
         const name = nameIn.value.trim();
         if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
-        const rec = { ...f, id: f.id || uid(), name, note: noteIn.value.trim(), ink: colours.value(), createdAt: f.createdAt || Date.now() };
+        const rec = { ...f, id: f.id || uid(), name, pin, note: noteIn.value.trim(), ink: colours.value(), createdAt: f.createdAt || Date.now() };
         const i = S.food.findIndex((x) => x.id === rec.id);
         if (i < 0) S.food.push(rec); else S.food[i] = rec;
         await db.put('food', rec);
@@ -1131,7 +1161,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 19</p>`;
+    <p class="foot">Diary · version 20</p>`;
   showSync();
 }
 
