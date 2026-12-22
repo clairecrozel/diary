@@ -412,6 +412,8 @@ main {
 .stats b { display: block; font-family: var(--kid); font-weight: 400; font-size: 32px; line-height: 1; }
 .stats span { font-size: 13px; color: var(--ink-3); }
 .last { font-size: 16px; color: var(--ink-2); margin: 0 0 14px; }
+.sync-line { font-size: 16px; color: var(--ink-2); margin: 8px 0 12px; }
+.sync-line:empty { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .steps { margin: 8px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 16px; }
 .steps li { margin: 3px 0; }

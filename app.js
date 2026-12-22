@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import * as sync from './sync.js';
 
 /* ================= helpers ================= */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -68,9 +69,12 @@ const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read
 const TABS = ['habits', 'brain', 'journal', 'books', 'food', 'backup'];
 
 async function load() {
-  const [habits, checks, journal, books, toread, food, meta] = await Promise.all(
-    ['habits', 'checks', 'journal', 'books', 'toread', 'food', 'meta'].map((s) => db.getAll(s))
-  );
+  let rows, edits;
+  do { // read again if something was ticked or written meanwhile
+    edits = db.editCount();
+    rows = await Promise.all(['habits', 'checks', 'journal', 'books', 'toread', 'food', 'meta'].map((s) => db.getAll(s)));
+  } while (edits !== db.editCount());
+  const [habits, checks, journal, books, toread, food, meta] = rows;
   S.habits = habits.sort((a, b) => a.order - b.order);
   S.checks = new Map(checks.map((c) => [c.date, new Set(c.done)]));
   S.journal = journal;
@@ -78,6 +82,18 @@ async function load() {
   S.toread = toread;
   S.food = food;
   S.meta = Object.fromEntries(meta.map((r) => [r.key, r.value]));
+}
+
+// Changes arrived from another device: show them, but never under an open form.
+const contents = () => JSON.stringify([S.habits, [...S.checks].map(([d, s]) => [d, [...s].sort()]).filter(([, s]) => s.length).sort(), S.journal, S.books, S.toread, S.food]);
+let refreshDue = false;
+async function refresh() {
+  if ($('.sheet-wrap')) { refreshDue = true; return; }
+  refreshDue = false;
+  const before = contents();
+  await load();
+  if (contents() !== before && !$('.sheet-wrap') && V.tab !== 'backup') render();
+  if (V.tab === 'backup') showSync();
 }
 
 async function setMeta(key, value) {
@@ -238,7 +254,12 @@ function scrollToToday() {
   const row = $('.is-today');
   if (!row) return;
   const r = row.getBoundingClientRect();
-  if (r.bottom > window.innerHeight - 120) window.scrollTo(0, window.scrollY + r.top - window.innerHeight * 0.55);
+  if (r.bottom <= window.innerHeight - 120) return;
+  let y = window.scrollY + r.top - window.innerHeight * 0.55;
+  // Keep the latest ticks in sight, so the page never looks empty after a few days away.
+  const last = [...document.querySelectorAll('.hgrid .done')].pop();
+  if (last) y = Math.min(y, window.scrollY + last.getBoundingClientRect().top - $('.hgrid thead').offsetHeight - 40);
+  window.scrollTo(0, Math.max(0, y));
 }
 
 function toggleCell(td) {
@@ -253,7 +274,7 @@ function toggleCell(td) {
   navigator.vibrate?.(8);
   const c = $(`[data-cnt="${id}"]`);
   if (c) c.textContent = monthCount(id, V.y, V.m) || '';
-  db.put('checks', { date, done: [...set] });
+  db.tick(date, id, on);
 }
 
 function shiftMonth(delta) {
@@ -343,7 +364,7 @@ function habitSheet(habit) {
         S.habits = S.habits.filter((x) => x.id !== h.id);
         await db.del('habits', h.id);
         for (const [date, set] of S.checks) {
-          if (set.delete(h.id)) await db.put('checks', { date, done: [...set] });
+          if (set.delete(h.id)) await db.tick(date, h.id, false);
         }
         close();
         renderHabits();
@@ -957,9 +978,11 @@ function renderBackup() {
   const active = S.habits.filter((h) => !h.archived).length;
   $('#view').innerHTML = `
     <h1 class="page-title">Backup</h1>
+    ${sync.available ? '<section class="card sync-card"></section>' : ''}
     <section class="card">
-      <p class="lead">Everything you write stays on this phone. Nothing is uploaded anywhere.</p>
-      <p class="muted">That also means if the app is deleted, so is your diary. Save a backup now and then to iCloud Drive, Google Drive or Files.</p>
+      ${sync.available ? `<h2>Backup file</h2>
+      <p class="muted">An extra copy to keep in iCloud Drive or Files. Handy once in a while, even with sync on.</p>` : `<p class="lead">Everything you write stays on this device. Nothing is uploaded anywhere.</p>
+      <p class="muted">That also means if the app is deleted, so is your diary. Save a backup now and then to iCloud Drive, Google Drive or Files.</p>`}
       <div class="stats">
         <div><b>${active}</b><span>habits</span></div>
         <div><b>${S.journal.length}</b><span>entries</span></div>
@@ -982,7 +1005,51 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 16</p>`;
+    <p class="foot">Diary · version 17</p>`;
+  showSync();
+}
+
+/* ---- sync card ---- */
+function syncLine() {
+  const s = sync.status;
+  if (s.error) return s.error;
+  if (!s.on) return '';
+  if (s.phase === 'offline') return 'No internet right now. Your changes are safe here and will sync by themselves.';
+  if (s.phase === 'working') return 'Syncing…';
+  return 'Everything is up to date.';
+}
+function showSync() {
+  const card = $('.sync-card');
+  if (!card) return;
+  const mode = sync.status.on ? 'on' : 'off';
+  if (card.dataset.mode !== mode || !card.firstChild) {
+    card.dataset.mode = mode;
+    card.innerHTML = mode === 'on' ? `
+      <h2>Sync is on</h2>
+      <p class="muted sync-email"></p>
+      <p class="sync-line" role="status"></p>
+      <button class="link" data-act="sync-off">Turn off sync on this device</button>` : `
+      <h2>Sync your phone and laptop</h2>
+      <p class="muted">Sign in with the same email and password on each device. Whatever you add on one then appears on the other.</p>
+      <form class="sync-form">
+        <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" autocapitalize="off" required></label>
+        <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+        <p class="sync-line" role="status"></p>
+        <button class="btn">Turn on sync</button>
+      </form>`;
+    $('.sync-form', card)?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target, btn = $('.btn', f);
+      btn.disabled = true;
+      $('.sync-line', f).textContent = 'Signing in…';
+      const problem = await sync.signIn(f.email.value.trim(), f.password.value);
+      btn.disabled = false;
+      if (f.isConnected) $('.sync-line', f).textContent = problem;
+    });
+  }
+  if ($('.sync-email', card)) $('.sync-email', card).textContent = sync.status.email;
+  const line = syncLine();
+  if (mode === 'on' || line) $('.sync-line', card).textContent = line;
 }
 
 async function exportBackup() {
@@ -1044,7 +1111,7 @@ async function importBackup(file) {
   if (data.kind === 'books') return addBooks(data);
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'an unknown date';
   const summary = `${(data.journal || []).length} entries, ${(data.books || []).length} books`;
-  if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten.`)) return;
+  if (!confirm(`Replace everything in the app with the backup from ${when} (${summary})?\n\nWhat’s in the app now will be overwritten${sync.status.on ? ', on all your devices' : ''}.`)) return;
   await db.replaceAll(data);
   await load();
   await setUpBrain(); // older backups have no Daily Brain columns
@@ -1066,7 +1133,7 @@ function openSheet(inner, mount, { full = false } = {}) {
     cleanup?.();
     wrap.classList.remove('open');
     document.body.classList.remove('noscroll');
-    setTimeout(() => wrap.remove(), 300);
+    setTimeout(() => { wrap.remove(); if (refreshDue) refresh(); }, 300);
   };
   $('.scrim', wrap).addEventListener('click', close);
   cleanup = mount?.($('.sheet', wrap), close);
@@ -1105,6 +1172,9 @@ async function onClick(e) {
     case 'food-hair': V.food = 'hair'; return renderFood();
     case 'food-skin': V.food = 'skin'; return renderFood();
     case 'add-food': return foodSheet(null);
+    case 'sync-off':
+      if (confirm('Turn off sync on this device? Your diary stays here, but new entries won’t be shared.')) sync.signOut();
+      return;
     case 'export': return exportBackup();
     case 'import': {
       const inp = $('.import-in');
@@ -1139,6 +1209,12 @@ async function init() {
   await pinEntries();
   route();
   navigator.storage?.persist?.().catch(() => {});
+  const starters = [...MY_HABITS, ...STARTER_HABITS].map((n) => n.toLowerCase());
+  sync.start({
+    onData: refresh,
+    onStatus: showSync,
+    isStarter: (h) => starters.includes(h.name.toLowerCase()) || BRAIN_HABITS.some(([id, name]) => h.id === id && h.name === name),
+  }).catch((e) => console.warn('sync', e));
   registerSW();
 }
 
