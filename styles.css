@@ -1,5 +1,6 @@
 @font-face { font-family: "Cutout"; src: url(LondrinaSolid.woff2) format("woff2"); font-weight: 900; font-display: swap; }
 @font-face { font-family: "Kid"; src: url(Schoolbell.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Pen"; src: url(BirthstoneBounce.woff2) format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Jost"; src: url(Jost.woff2) format("woff2"); font-weight: 300 600; font-display: swap; }
 
 :root {
@@ -17,6 +18,7 @@
   --accent: #e98f9c;
   --danger: #b4535f;
   --kid: "Kid", "Chalkboard SE", "Comic Sans MS", cursive;
+  --pen: "Pen", "Kid", cursive;
   --tile-font: "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
   --tabbar-h: 62px;
   color-scheme: light;
@@ -447,6 +449,21 @@ main {
 .m-blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 4 / 3; background: var(--paper-2); color: var(--ink-3); font-size: 16px; }
 .m-blank svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .m-pick { display: block; width: 200px; max-width: 100%; margin: 24px 0 8px; }
+
+/* ---------- your own words ---------- */
+/* Everything you write yourself is in the pen script. It runs small, so it is set larger. */
+.e-title, .e-excerpt, .ed-title, .ed-text, .food-item small, .tbr-main .note, .m-text b:not(.todo), .m-text small:not(.todo),
+.field textarea, .field input.pen, .field .ink-box textarea, .ink-mirror { font-family: var(--pen); font-weight: 500; word-spacing: .16em; }
+.ed-text { font-size: 26px; }
+.ed-title, .e-title { font-size: 30px; line-height: 1.15; }
+.e-excerpt { font-size: 22px; line-height: 1.3; max-height: 5.2em; }
+.food-item small { font-size: 23px; line-height: 1.3; }
+.tbr-main .note { font-size: 21px; line-height: 1.2; }
+.m-text b:not(.todo) { font-size: 28px; line-height: 1.1; }
+.m-text small:not(.todo) { font-size: 21px; line-height: 1.2; }
+.field textarea, .field input.pen, .field .ink-box textarea, .ink-mirror { font-size: 24px; line-height: 1.35; }
+.ed-title::placeholder, .field input.pen::placeholder { font-family: var(--kid); font-size: 18px; }
+.ed-text.blank::before { font-family: var(--kid); font-size: 19px; }
 
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }

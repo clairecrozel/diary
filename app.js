@@ -711,7 +711,7 @@ function tbrSheet(item) {
     <h2 class="sheet-title">${isNew ? 'Want to read' : 'Edit'}</h2>
     <label class="field"><span>Title</span><input name="title" value="${esc(t.title)}" autocomplete="off"></label>
     <label class="field"><span>Author</span><input name="author" value="${esc(t.author)}" autocomplete="off"></label>
-    <label class="field"><span>Note (optional)</span><input name="note" value="${esc(t.note)}" placeholder="Recommended by…" autocomplete="off"></label>
+    <label class="field"><span>Note (optional)</span><input class="pen" name="note" value="${esc(t.note)}" placeholder="Recommended by…" autocomplete="off"></label>
     ${isNew ? '' : '<button class="link danger" data-act="del">Remove from the list</button>'}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="cancel">Cancel</button>
@@ -1055,8 +1055,8 @@ function mileSheet(item) {
   };
   openSheet(`
     <h2 class="sheet-title">${isNew ? 'New milestone' : 'Edit milestone'}</h2>
-    <label class="field"><span>Date</span><input name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
-    <label class="field"><span>Milestone name</span><input name="name" value="${esc(m.name)}" autocomplete="off"></label>
+    <label class="field"><span>Date</span><input class="pen" name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
+    <label class="field"><span>Milestone name</span><input class="pen" name="name" value="${esc(m.name)}" autocomplete="off"></label>
     <button type="button" class="m-pick" data-act="pick" aria-label="Choose a picture">${picInner()}</button>
     <input type="file" accept="image/*" class="file-in" hidden>
     <button class="link" data-act="rm-pic" ${image ? '' : 'hidden'}>Remove picture</button>
@@ -1161,7 +1161,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 20</p>`;
+    <p class="foot">Diary · version 21</p>`;
   showSync();
 }
 
