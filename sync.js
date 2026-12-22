@@ -216,7 +216,7 @@ async function firstMerge(uid, docs) {
   const same = {
     habits: (x) => `${x.group || 'health'}|${low(x.name)}`,
     books: (x) => low(x.title), toread: (x) => low(x.title),
-    food: (x) => `${x.list}|${low(x.name)}|${x.note || ''}`,
+    food: (x) => (x.list.startsWith('road-') ? x.id : `${x.list}|${low(x.name)}|${x.note || ''}`),
   };
   const ticked = new Set(here.checks.flatMap((c) => c.done));
   const puts = [], dels = [], box = [], renamed = new Map();

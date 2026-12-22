@@ -982,10 +982,18 @@ function foodSheet(item) {
 // Milestones are kept in the same saved list as the Food & Beauty notes (each item says which
 // list it belongs to), so they are synced and backed up with everything else.
 const ROADS = {
-  art: { label: 'Art', list: 'road-art' },
-  podcast: { label: 'Podcast', list: 'road-podcast' },
+  art: { label: 'Art', list: 'road-art', pictures: [1, 2, 3, 4, 5] },
+  podcast: { label: 'Podcast', list: 'road-podcast', pictures: [4, 5, 1, 3, 2] },
 };
-const milestones = (road = V.road) => S.food.filter((x) => x.list === ROADS[road].list).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+// Each road starts with five picture milestones to fill in. They are only saved once you change
+// them, so a device that opens the app later can never overwrite what you wrote on another one.
+const starters = (list, pictures) => pictures.map((p, i) => ({ id: `${list}-${i + 1}`, list, name: '', when: '', note: '', image: `road-${p}.jpg`, order: i, createdAt: 0 }));
+function milestones(road = V.road) {
+  const { list, pictures } = ROADS[road];
+  const saved = S.food.filter((x) => x.list === list);
+  return [...saved, ...starters(list, pictures).filter((x) => !saved.some((y) => y.id === x.id))]
+    .filter((x) => !x.gone).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+}
 
 function renderRoadmaps() {
   const items = milestones();
@@ -993,23 +1001,13 @@ function renderRoadmaps() {
     <div class="food-tabs road-tabs" role="tablist">${Object.entries(ROADS).map(([k, v]) =>
       `<button role="tab" class="${k}${V.road === k ? ' on' : ''}" aria-selected="${V.road === k}" data-act="road-${k}">${v.label}</button>`).join('')}</div>
     <div class="road ${V.road}">`;
-  if (items.length) {
-    items.forEach((m, i) => {
-      html += `<button class="mile" data-mile="${m.id}">
-        <span class="m-dot">${i + 1}</span>
-        <span class="m-pic">${m.image ? `<span class="taped"><img src="${m.image}" alt="" loading="lazy"></span>` : ''}</span>
-        <span class="m-text">${m.when ? `<small>${esc(m.when)}</small>` : ''}<b>${esc(m.name)}</b>${m.note ? `<span class="m-note">${esc(m.note)}</span>` : ''}</span>
-      </button>`;
-    });
-  } else {
-    for (let i = 1; i <= 3; i++) {
-      html += `<button class="mile ghost" data-act="add-mile">
-        <span class="m-dot">${i}</span>
-        <span class="m-pic"><span class="taped"><span class="m-blank">${ICON.camera}</span></span></span>
-        <span class="m-text"><b>Milestone ${i}</b><span class="m-note">Tap to fill in</span></span>
-      </button>`;
-    }
-  }
+  items.forEach((m, i) => {
+    html += `<button class="mile" data-mile="${m.id}">
+      <span class="m-dot">${i + 1}</span>
+      <span class="m-pic">${m.image ? `<span class="taped"><img src="${m.image}" alt="" loading="lazy"></span>` : ''}</span>
+      <span class="m-text"><small class="${m.when ? '' : 'todo'}">${esc(m.when) || 'Date'}</small><b class="${m.name ? '' : 'todo'}">${esc(m.name) || 'Milestone name'}</b></span>
+    </button>`;
+  });
   html += `<svg class="road-tip" viewBox="0 0 40 34" aria-hidden="true"><path d="M20 0C19.4 10 20.5 20 20 31M6 16C11 21 16 26 20 31.5C24 26 29 20.500 34.500 15.500"/></svg></div>
     <button class="fab" data-act="add-mile" aria-label="Add a milestone">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
@@ -1020,11 +1018,15 @@ function mileSheet(item) {
   const m = { name: '', when: '', note: '', image: '', list: ROADS[V.road].list, ...item };
   let image = m.image;
   const picInner = () => image ? `<span class="taped"><img src="${image}" alt="Milestone picture"></span>` : `<span class="taped"><span class="m-blank">${ICON.camera}Add picture</span></span>`;
+  const save = async (rec) => {
+    const i = S.food.findIndex((x) => x.id === rec.id);
+    if (i < 0) S.food.push(rec); else S.food[i] = rec;
+    await db.put('food', rec);
+  };
   openSheet(`
     <h2 class="sheet-title">${isNew ? 'New milestone' : 'Edit milestone'}</h2>
-    <label class="field"><span>Milestone</span><input name="name" value="${esc(m.name)}" autocomplete="off"></label>
-    <label class="field"><span>When (optional)</span><input name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
-    <label class="field"><span>Notes (optional)</span><textarea name="note" rows="3">${esc(m.note)}</textarea></label>
+    <label class="field"><span>Date</span><input name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
+    <label class="field"><span>Milestone name</span><input name="name" value="${esc(m.name)}" autocomplete="off"></label>
     <button type="button" class="m-pick" data-act="pick" aria-label="Choose a picture">${picInner()}</button>
     <input type="file" accept="image/*" class="file-in" hidden>
     <button class="link" data-act="rm-pic" ${image ? '' : 'hidden'}>Remove picture</button>
@@ -1038,7 +1040,7 @@ function mileSheet(item) {
       <button class="btn ghost" data-act="cancel">Cancel</button>
       <button class="btn" data-act="save">Save</button>
     </div>`, (sh, close) => {
-    const nameIn = $('[name=name]', sh), fileIn = $('.file-in', sh);
+    const nameIn = $('[name=name]', sh), whenIn = $('[name=when]', sh), fileIn = $('.file-in', sh);
     const showPic = () => { $('.m-pick', sh).innerHTML = picInner(); $('[data-act=rm-pic]', sh).hidden = !image; };
     fileIn.addEventListener('change', async () => {
       const f = fileIn.files[0];
@@ -1056,32 +1058,30 @@ function mileSheet(item) {
         const i = list.findIndex((x) => x.id === m.id), j = i + (act === 'up' ? -1 : 1);
         if (i < 0 || j < 0 || j >= list.length) return;
         [list[i], list[j]] = [list[j], list[i]];
-        for (const [n, x] of list.entries()) if (x.order !== n) { x.order = n; await db.put('food', x); }
+        for (const [n, x] of list.entries()) if (x.order !== n) await save({ ...x, order: n });
         renderRoadmaps();
       }
-      if (act === 'del' && confirm(`Delete “${m.name}”? This can’t be undone.`)) {
-        S.food = S.food.filter((x) => x.id !== m.id);
-        await db.del('food', m.id);
+      if (act === 'del' && confirm(`Delete “${m.name || 'this milestone'}”? This can’t be undone.`)) {
+        if (m.id.startsWith(`${m.list}-`)) await save({ ...m, name: '', when: '', image: '', gone: true }); // remembers not to show it again
+        else {
+          S.food = S.food.filter((x) => x.id !== m.id);
+          await db.del('food', m.id);
+        }
         close();
         render();
       }
       if (act === 'save') {
-        const name = nameIn.value.trim();
-        if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
-        const i = S.food.findIndex((x) => x.id === m.id);
-        const rec = {
-          ...m, ...S.food[i], id: m.id || uid(), name, image,
-          when: $('[name=when]', sh).value.trim(), note: $('[name=note]', sh).value.trim(),
-          createdAt: m.createdAt || Date.now(),
-        };
+        const name = nameIn.value.trim(), when = whenIn.value.trim();
+        if (isNew && !name) { nameIn.classList.add('err'); nameIn.focus(); return; }
+        const cur = milestones().find((x) => x.id === m.id); // its place may have moved
+        const rec = { ...m, ...cur, id: m.id || uid(), name, when, image, createdAt: m.createdAt ?? Date.now() };
         rec.order ??= Math.max(-1, ...milestones().map((x) => x.order)) + 1;
-        if (i < 0) S.food.push(rec); else S.food[i] = rec;
-        await db.put('food', rec);
+        await save(rec);
         close();
         render();
       }
     });
-    if (isNew) setTimeout(() => nameIn.focus(), 320);
+    setTimeout(() => { if (!whenIn.value) whenIn.focus(); }, 320);
   });
 }
 
@@ -1131,7 +1131,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 18</p>`;
+    <p class="foot">Diary · version 19</p>`;
   showSync();
 }
 
@@ -1277,7 +1277,7 @@ async function onClick(e) {
   if (ds.entry) return entrySheet(S.journal.find((x) => x.id === ds.entry));
   if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
   if (ds.flip) return flipPortion(el);
-  if (ds.mile) return mileSheet(S.food.find((x) => x.id === ds.mile));
+  if (ds.mile) return mileSheet(milestones().find((x) => x.id === ds.mile));
   if (ds.food) return foodSheet(S.food.find((x) => x.id === ds.food));
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
