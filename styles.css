@@ -319,6 +319,7 @@ main {
 .sw { width: 36px; height: 36px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
 .sw.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
 
+.fill-hint { margin: 0 0 4px; font-size: 16px; line-height: 1.3; color: var(--ink-2); }
 .bk-top { display: flex; gap: 16px; align-items: center; margin: 10px 0 4px; }
 .cover-pick { flex: none; width: 112px; }
 .cover-pick.empty { font-size: 15px; color: var(--ink-2); line-height: 1.6; text-align: center; }

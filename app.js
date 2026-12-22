@@ -704,11 +704,55 @@ function bookSheet(book, { fromTbr } = {}) {
   });
 }
 
+// Fills in the missing author and cover of books to read, one at a time.
+// "looked" remembers what was searched for, so each book is searched once until you change it.
+const lookKey = (t) => `${t.title}|${t.author || ''}`.toLowerCase();
+let filling = false;
+async function fillToRead() {
+  if (filling || !navigator.onLine) return;
+  filling = true;
+  const skip = new Set();
+  let found = 0;
+  try {
+    const { findBook } = await import('./covers.js');
+    for (;;) {
+      const t = S.toread.find((x) => (!x.cover || !x.author) && x.looked !== lookKey(x) && !skip.has(x.id));
+      if (!t) break;
+      skip.add(t.id);
+      const key = lookKey(t);
+      let hit, cover = '';
+      try {
+        hit = await findBook(t.title, t.author, !t.cover);
+        if (hit?.cover) cover = await fileToCover(hit.cover);
+      } catch (e) { console.warn('book search', t.title, e); continue; } // tried again next time
+      const now = S.toread.find((x) => x.id === t.id);
+      if (!now || lookKey(now) !== key) { skip.delete(t.id); continue; } // removed or changed meanwhile
+      const rec = { ...now, author: now.author || hit?.author || '' };
+      if (!now.cover && cover) { rec.cover = cover; rec.autoCover = true; }
+      rec.looked = lookKey(rec);
+      S.toread[S.toread.indexOf(now)] = rec;
+      await db.put('toread', rec);
+      if (rec.author !== now.author || cover) found++;
+      if (V.tab === 'books' && V.books === 'tbr' && !$('.sheet-wrap')) renderBooks();
+      await new Promise((r) => setTimeout(r, 1500)); // go easy on the free catalogues
+    }
+  } finally { filling = false; }
+  if (found) toast(`Filled in ${found} book${found === 1 ? '' : 's'}`);
+}
+
 function tbrSheet(item) {
   const isNew = !item;
   const t = { title: '', author: '', note: '', ...item };
+  let cover = t.cover || '', touched = false;
+  const coverInner = () => cover ? `<img src="${cover}" alt="">` : `<span>${ICON.camera}<br>Add cover</span>`;
   openSheet(`
     <h2 class="sheet-title">${isNew ? 'Want to read' : 'Edit'}</h2>
+    ${isNew ? '<p class="fill-hint">Just type the title. The author and cover are added for you.</p>' : `<div class="bk-top">
+      <button type="button" class="cover cover-pick${cover ? '' : ' empty'}" data-act="pick-cover" aria-label="Choose cover photo">${coverInner()}</button>
+      <div class="bk-preview">${bookTitle(t.title, t.titleColor)}</div>
+    </div>
+    <input type="file" accept="image/*" class="file-in" hidden>
+    <button class="link" data-act="rm-cover" ${cover ? '' : 'hidden'}>Remove cover</button>`}
     <label class="field"><span>Title</span><input name="title" value="${esc(t.title)}" autocomplete="off"></label>
     <label class="field"><span>Author</span><input name="author" value="${esc(t.author)}" autocomplete="off"></label>
     <label class="field"><span>Note (optional)</span><input class="pen" name="note" value="${esc(t.note)}" placeholder="Recommended by…" autocomplete="off"></label>
@@ -717,9 +761,24 @@ function tbrSheet(item) {
       <button class="btn ghost" data-act="cancel">Cancel</button>
       <button class="btn" data-act="save">Save</button>
     </div>`, (sh, close) => {
-    const titleIn = $('[name=title]', sh);
+    const titleIn = $('[name=title]', sh), fileIn = $('.file-in', sh);
+    const setCover = (c) => {
+      cover = c; touched = true;
+      const p = $('.cover-pick', sh);
+      p.classList.toggle('empty', !cover);
+      p.innerHTML = coverInner();
+      $('[data-act=rm-cover]', sh).hidden = !cover;
+    };
+    fileIn?.addEventListener('change', async () => {
+      const f = fileIn.files[0];
+      if (!f) return;
+      try { setCover(await fileToCover(f)); } catch { toast('Couldn’t read that image'); }
+      fileIn.value = '';
+    });
     sh.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'pick-cover') fileIn.click();
+      if (act === 'rm-cover') setCover('');
       if (act === 'cancel') close();
       if (act === 'del') {
         S.toread = S.toread.filter((x) => x.id !== t.id);
@@ -730,12 +789,20 @@ function tbrSheet(item) {
       if (act === 'save') {
         const title = titleIn.value.trim();
         if (!title) { titleIn.classList.add('err'); titleIn.focus(); return; }
-        const rec = { ...t, titleColor: t.titleColor || freeTitleColor(), id: t.id || uid(), title, author: $('[name=author]', sh).value.trim(), note: $('[name=note]', sh).value.trim(), createdAt: t.createdAt || Date.now() };
+        const old = S.toread.find((x) => x.id === t.id) || t; // may have been filled in while this was open
+        const typed = $('[name=author]', sh).value.trim();
+        const author = typed === t.author ? old.author || '' : typed;
+        const rec = { ...old, titleColor: t.titleColor || freeTitleColor(), id: t.id || uid(), title, author, note: $('[name=note]', sh).value.trim(), createdAt: t.createdAt || Date.now() };
+        const changed = title.toLowerCase() !== old.title.toLowerCase() || (typed && author.toLowerCase() !== (old.author || '').toLowerCase());
+        if (touched) { rec.cover = cover; delete rec.autoCover; }
+        else if (changed && rec.autoCover) { rec.cover = ''; delete rec.autoCover; } // look for the right one
+        if (!changed && (touched || !author) && t.looked) rec.looked = lookKey(rec); // you emptied it on purpose
         const i = S.toread.findIndex((x) => x.id === rec.id);
         if (i < 0) S.toread.push(rec); else S.toread[i] = rec;
         await db.put('toread', rec);
         close();
         render();
+        fillToRead();
       }
     });
     if (isNew) setTimeout(() => titleIn.focus(), 320);
@@ -1163,7 +1230,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 23</p>`;
+    <p class="foot">Diary · version 24</p>`;
   showSync();
 }
 
@@ -1323,7 +1390,7 @@ async function onClick(e) {
     case 'add-habit': return habitSheet(null);
     case 'new-entry': return entrySheet(null);
     case 'bt-read': V.books = 'read'; return renderBooks();
-    case 'bt-tbr': V.books = 'tbr'; return renderBooks();
+    case 'bt-tbr': V.books = 'tbr'; fillToRead(); return renderBooks();
     case 'add-book': return bookSheet(null);
     case 'add-tbr': return tbrSheet(null);
     case 'food-protein': V.food = 'protein'; return renderFood();
@@ -1390,6 +1457,7 @@ async function init() {
     isStarter: (h) => starters.includes(h.name.toLowerCase()) || BRAIN_HABITS.some(([id, name]) => h.id === id && h.name === name),
   }).catch((e) => console.warn('sync', e));
   registerSW();
+  setTimeout(() => fillToRead().catch(() => {}), 5000); // after changes from other devices have arrived
 }
 
 init().catch((err) => {
