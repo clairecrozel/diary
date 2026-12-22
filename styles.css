@@ -66,7 +66,7 @@ main {
 .tab {
   flex: 1; height: var(--tabbar-h);
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 7px; gap: 3px;
-  font-size: 14px; text-decoration: none;
+  min-width: 0; font-size: clamp(11.5px, 3.3vw, 14px); text-decoration: none;
   color: var(--ink-3); position: relative;
 }
 .tab span { line-height: 1; text-align: center; white-space: nowrap; }
@@ -341,7 +341,7 @@ main {
   position: relative; float: right; clear: right; width: 48%; margin: 12px 0 8px 14px; padding: 0;
 }
 .pin.left { float: left; clear: left; margin: 12px 14px 8px 0; }
-.pin::before, .e-pin::before {
+.pin::before, .e-pin::before, .taped::before {
   content: ""; position: absolute; top: -10px; left: 50%; width: 64px; height: 20px;
   transform: translateX(-50%); background: rgba(214, 178, 128, .6);
 }
@@ -402,6 +402,42 @@ main {
 .flip.back img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
 .flip.back span { display: grid; place-items: center; aspect-ratio: 1; border-radius: 7px; border: 1px dashed var(--ink-3); color: var(--ink-3); font-size: 15px; padding: 4px; }
 .flip.back small { display: block; font-size: 14px; color: var(--ink-2); padding-top: 3px; }
+
+/* ---------- roadmaps ---------- */
+.food-tabs.road-tabs { margin-bottom: 22px; }
+.road-tabs button { font-size: 22px; }
+.road-tabs .art.on { background: #fbe0cb; color: var(--ink); box-shadow: inset 0 0 0 2px #e39a66; }
+.road-tabs .podcast.on { background: #d3e6f6; color: var(--ink); box-shadow: inset 0 0 0 2px #7fb0db; }
+.road { --dot: #f6b07e; position: relative; padding-bottom: 32px; }
+.road.podcast { --dot: #94c4ec; }
+/* The arrow: a slightly wobbly pen line behind the milestones, with its tip at the end. */
+.road::before {
+  content: ""; position: absolute; top: 12px; bottom: 32px; left: 50%; width: 12px; margin-left: -6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 160'%3E%3Cpath d='M6 0C7.800 25 4.200 50 5.800 80S7.600 130 6 160' fill='none' stroke='%232a2826' stroke-width='2.200'/%3E%3C/svg%3E") bottom / 12px 160px repeat-y;
+}
+.road-tip { position: absolute; bottom: 0; left: 50%; width: 40px; height: 34px; margin-left: -20px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mile {
+  position: relative; display: grid; grid-template-columns: 1fr 44px 1fr; grid-template-areas: "pic dot text";
+  align-items: center; width: 100%; padding: 16px 0 26px;
+}
+.mile:nth-of-type(even) { grid-template-areas: "text dot pic"; }
+.m-dot {
+  grid-area: dot; justify-self: center; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--dot); box-shadow: 0 0 0 5px var(--paper); font-size: 18px; line-height: 1;
+}
+.m-pic { grid-area: pic; min-width: 0; padding: 0 4px; }
+.m-text { grid-area: text; min-width: 0; padding: 0 6px; text-align: left; overflow-wrap: anywhere; }
+.mile:nth-of-type(even) .m-text { text-align: right; }
+.m-text small { display: block; font-size: 15px; color: var(--ink-3); }
+.m-text b { display: block; font-weight: 400; font-size: 21px; line-height: 1.2; }
+.m-note { display: block; margin-top: 4px; font-size: 16px; line-height: 1.35; color: var(--ink-2); white-space: pre-line; }
+.taped { position: relative; display: block; }
+.taped img { display: block; width: 100%; height: auto; }
+.m-blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 4 / 3; background: var(--paper-2); color: var(--ink-3); font-size: 16px; }
+.m-blank svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ghost.mile .m-dot { background: var(--paper-2); color: var(--ink-3); }
+.ghost.mile .m-text b { color: var(--ink-3); }
+.m-pick { display: block; width: 200px; max-width: 100%; margin: 24px 0 8px; }
 
 /* ---------- backup ---------- */
 .card { background: var(--card); border: 1px solid var(--hair); border-radius: 16px; padding: 18px; margin: 12px 0; }

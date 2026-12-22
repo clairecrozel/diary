@@ -46,6 +46,8 @@ let edits = 0;
 export const editCount = () => edits;
 let onEdit = () => {};
 export const whenEdited = (fn) => { onEdit = fn; };
+let onFail = () => {};
+export const whenFailed = (fn) => { onFail = fn; };
 
 let seq = 0;
 const stamp = () => `${Date.now()}-${seq++}-${Math.random().toString(36).slice(2)}`;
@@ -53,7 +55,7 @@ export const note = (store, id, extra) => ({ k: extra ? `${store}~${id}~${extra.
 
 async function edit(names, fn) {
   edits++;
-  await tx([...names, 'outbox'], 'readwrite', fn);
+  try { await tx([...names, 'outbox'], 'readwrite', fn); } catch (e) { onFail(e); throw e; }
   onEdit();
 }
 

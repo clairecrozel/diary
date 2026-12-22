@@ -53,20 +53,20 @@ async function colorTitles() {
   }
 }
 
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = msg;
   document.body.append(t);
   requestAnimationFrame(() => t.classList.add('show'));
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, ms);
 }
 
 /* ================= state ================= */
 const S = { habits: [], checks: new Map(), journal: [], books: [], toread: [], food: [], meta: {} };
 const now = new Date();
-const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read', food: 'protein' };
-const TABS = ['habits', 'brain', 'journal', 'books', 'food', 'backup'];
+const V = { tab: 'habits', y: now.getFullYear(), m: now.getMonth(), books: 'read', food: 'protein', road: 'art' };
+const TABS = ['habits', 'brain', 'journal', 'books', 'food', 'roadmaps', 'backup'];
 
 async function load() {
   let rows, edits;
@@ -138,7 +138,7 @@ const TRACKERS = { habits: { group: 'health', title: 'Daily Health' }, brain: { 
 const groupOf = (h) => h.group || 'health';
 const BRAIN_HABITS = [
   ['brain-theo', '30mn quality time with Theo', 'sky'], ['brain-hugo', 'Discuss politics with Hugo', 'lilac'],
-  ['brain-cards', 'Russell Brand flashcards', 'butter'], ['brain-tbd', 'TBD', 'mint'],
+  ['brain-cards', 'Russell Brand flashcards', 'butter'], ['brain-tbd', 'RIH Flashcards', 'mint'],
 ];
 
 // Adds the Daily Brain columns once; after that you can rename or delete them.
@@ -155,6 +155,21 @@ async function setUpBrain() {
   await setMeta('brainSet', 1);
 }
 
+// The "TBD" column became RIH Flashcards (once; if that column already exists, TBD just goes).
+async function fillTbd() {
+  const tbd = S.habits.find((h) => h.id === 'brain-tbd' && h.name.trim().toUpperCase() === 'TBD');
+  if (tbd) {
+    if (S.habits.some((h) => h.name.trim().toLowerCase() === 'rih flashcards')) {
+      S.habits = S.habits.filter((h) => h !== tbd);
+      await db.del('habits', tbd.id);
+    } else {
+      tbd.name = 'RIH Flashcards';
+      await db.put('habits', tbd);
+    }
+  }
+  await setMeta('tbdFilled', 1);
+}
+
 /* ================= routing ================= */
 function route() {
   const t = location.hash.slice(1);
@@ -169,7 +184,7 @@ function route() {
 }
 
 function render() {
-  ({ habits: renderHabits, brain: renderHabits, journal: renderJournal, books: renderBooks, food: renderFood, backup: renderBackup })[V.tab]();
+  ({ habits: renderHabits, brain: renderHabits, journal: renderJournal, books: renderBooks, food: renderFood, roadmaps: renderRoadmaps, backup: renderBackup })[V.tab]();
   updateBackupDot();
 }
 
@@ -574,16 +589,20 @@ function coverHtml(b, cls = '') {
   return `<div class="cover empty ${cls}">${bookTitle(first, b.titleColor, 'initial')}</div>`;
 }
 
-// Shrink a photo to a small JPEG so hundreds of covers fit comfortably on the phone.
-async function fileToCover(file) {
+// Shrink a photo to a small JPEG so hundreds of them fit comfortably on the phone.
+const fileToCover = (file) => shrinkPhoto(file, 420, 630);
+async function shrinkPhoto(file, maxW, maxH) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const scale = Math.min(1, 420 / img.naturalWidth, 630 / img.naturalHeight);
+    const scale = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
     const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
-    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; // see-through pictures get a white background, not black
+    g.fillRect(0, 0, w, h);
+    g.drawImage(img, 0, 0, w, h);
     return c.toDataURL('image/jpeg', 0.82);
   } finally {
     URL.revokeObjectURL(url);
@@ -959,6 +978,113 @@ function foodSheet(item) {
   });
 }
 
+/* ================= roadmaps ================= */
+// Milestones are kept in the same saved list as the Food & Beauty notes (each item says which
+// list it belongs to), so they are synced and backed up with everything else.
+const ROADS = {
+  art: { label: 'Art', list: 'road-art' },
+  podcast: { label: 'Podcast', list: 'road-podcast' },
+};
+const milestones = (road = V.road) => S.food.filter((x) => x.list === ROADS[road].list).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+
+function renderRoadmaps() {
+  const items = milestones();
+  let html = `<h1 class="page-title">Roadmaps</h1>
+    <div class="food-tabs road-tabs" role="tablist">${Object.entries(ROADS).map(([k, v]) =>
+      `<button role="tab" class="${k}${V.road === k ? ' on' : ''}" aria-selected="${V.road === k}" data-act="road-${k}">${v.label}</button>`).join('')}</div>
+    <div class="road ${V.road}">`;
+  if (items.length) {
+    items.forEach((m, i) => {
+      html += `<button class="mile" data-mile="${m.id}">
+        <span class="m-dot">${i + 1}</span>
+        <span class="m-pic">${m.image ? `<span class="taped"><img src="${m.image}" alt="" loading="lazy"></span>` : ''}</span>
+        <span class="m-text">${m.when ? `<small>${esc(m.when)}</small>` : ''}<b>${esc(m.name)}</b>${m.note ? `<span class="m-note">${esc(m.note)}</span>` : ''}</span>
+      </button>`;
+    });
+  } else {
+    for (let i = 1; i <= 3; i++) {
+      html += `<button class="mile ghost" data-act="add-mile">
+        <span class="m-dot">${i}</span>
+        <span class="m-pic"><span class="taped"><span class="m-blank">${ICON.camera}</span></span></span>
+        <span class="m-text"><b>Milestone ${i}</b><span class="m-note">Tap to fill in</span></span>
+      </button>`;
+    }
+  }
+  html += `<svg class="road-tip" viewBox="0 0 40 34" aria-hidden="true"><path d="M20 0C19.4 10 20.5 20 20 31M6 16C11 21 16 26 20 31.5C24 26 29 20.500 34.500 15.500"/></svg></div>
+    <button class="fab" data-act="add-mile" aria-label="Add a milestone">${ICON.plus}</button>`;
+  $('#view').innerHTML = html;
+}
+
+function mileSheet(item) {
+  const isNew = !item;
+  const m = { name: '', when: '', note: '', image: '', list: ROADS[V.road].list, ...item };
+  let image = m.image;
+  const picInner = () => image ? `<span class="taped"><img src="${image}" alt="Milestone picture"></span>` : `<span class="taped"><span class="m-blank">${ICON.camera}Add picture</span></span>`;
+  openSheet(`
+    <h2 class="sheet-title">${isNew ? 'New milestone' : 'Edit milestone'}</h2>
+    <label class="field"><span>Milestone</span><input name="name" value="${esc(m.name)}" autocomplete="off"></label>
+    <label class="field"><span>When (optional)</span><input name="when" value="${esc(m.when)}" placeholder="e.g. March 2027" autocomplete="off"></label>
+    <label class="field"><span>Notes (optional)</span><textarea name="note" rows="3">${esc(m.note)}</textarea></label>
+    <button type="button" class="m-pick" data-act="pick" aria-label="Choose a picture">${picInner()}</button>
+    <input type="file" accept="image/*" class="file-in" hidden>
+    <button class="link" data-act="rm-pic" ${image ? '' : 'hidden'}>Remove picture</button>
+    ${isNew ? '' : `
+      <div class="row-btns">
+        <button class="btn ghost sm" data-act="up">↑ Move up</button>
+        <button class="btn ghost sm" data-act="down">Move down ↓</button>
+      </div>
+      <button class="link danger" data-act="del">Delete this milestone</button>`}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="cancel">Cancel</button>
+      <button class="btn" data-act="save">Save</button>
+    </div>`, (sh, close) => {
+    const nameIn = $('[name=name]', sh), fileIn = $('.file-in', sh);
+    const showPic = () => { $('.m-pick', sh).innerHTML = picInner(); $('[data-act=rm-pic]', sh).hidden = !image; };
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files[0];
+      if (!f) return;
+      try { image = await shrinkPhoto(f, 800, 1000); showPic(); } catch { toast('Couldn’t read that image'); }
+      fileIn.value = '';
+    });
+    sh.addEventListener('click', async (ev) => {
+      const act = ev.target.closest('[data-act]')?.dataset.act;
+      if (act === 'pick') fileIn.click();
+      if (act === 'rm-pic') { image = ''; showPic(); }
+      if (act === 'cancel') close();
+      if (act === 'up' || act === 'down') {
+        const list = milestones();
+        const i = list.findIndex((x) => x.id === m.id), j = i + (act === 'up' ? -1 : 1);
+        if (i < 0 || j < 0 || j >= list.length) return;
+        [list[i], list[j]] = [list[j], list[i]];
+        for (const [n, x] of list.entries()) if (x.order !== n) { x.order = n; await db.put('food', x); }
+        renderRoadmaps();
+      }
+      if (act === 'del' && confirm(`Delete “${m.name}”? This can’t be undone.`)) {
+        S.food = S.food.filter((x) => x.id !== m.id);
+        await db.del('food', m.id);
+        close();
+        render();
+      }
+      if (act === 'save') {
+        const name = nameIn.value.trim();
+        if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
+        const i = S.food.findIndex((x) => x.id === m.id);
+        const rec = {
+          ...m, ...S.food[i], id: m.id || uid(), name, image,
+          when: $('[name=when]', sh).value.trim(), note: $('[name=note]', sh).value.trim(),
+          createdAt: m.createdAt || Date.now(),
+        };
+        rec.order ??= Math.max(-1, ...milestones().map((x) => x.order)) + 1;
+        if (i < 0) S.food.push(rec); else S.food[i] = rec;
+        await db.put('food', rec);
+        close();
+        render();
+      }
+    });
+    if (isNew) setTimeout(() => nameIn.focus(), 320);
+  });
+}
+
 /* ================= backup ================= */
 function daysSince(iso) {
   return iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : Infinity;
@@ -1005,7 +1131,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 17</p>`;
+    <p class="foot">Diary · version 18</p>`;
   showSync();
 }
 
@@ -1133,7 +1259,7 @@ function openSheet(inner, mount, { full = false } = {}) {
     cleanup?.();
     wrap.classList.remove('open');
     document.body.classList.remove('noscroll');
-    setTimeout(() => { wrap.remove(); if (refreshDue) refresh(); }, 300);
+    setTimeout(() => { wrap.remove(); if (updateDue) reloadForUpdate(); else if (refreshDue) refresh(); }, 300);
   };
   $('.scrim', wrap).addEventListener('click', close);
   cleanup = mount?.($('.sheet', wrap), close);
@@ -1143,7 +1269,7 @@ function openSheet(inner, mount, { full = false } = {}) {
 
 /* ================= events ================= */
 async function onClick(e) {
-  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-food],[data-flip],[data-act]');
+  const el = e.target.closest('[data-d],[data-hid],[data-entry],[data-book],[data-tbr],[data-tbr-done],[data-food],[data-mile],[data-flip],[data-act]');
   if (!el) return;
   const ds = el.dataset;
   if (ds.d) return toggleCell(el);
@@ -1151,6 +1277,7 @@ async function onClick(e) {
   if (ds.entry) return entrySheet(S.journal.find((x) => x.id === ds.entry));
   if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
   if (ds.flip) return flipPortion(el);
+  if (ds.mile) return mileSheet(S.food.find((x) => x.id === ds.mile));
   if (ds.food) return foodSheet(S.food.find((x) => x.id === ds.food));
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
@@ -1172,6 +1299,9 @@ async function onClick(e) {
     case 'food-hair': V.food = 'hair'; return renderFood();
     case 'food-skin': V.food = 'skin'; return renderFood();
     case 'add-food': return foodSheet(null);
+    case 'road-art': V.road = 'art'; return renderRoadmaps();
+    case 'road-podcast': V.road = 'podcast'; return renderRoadmaps();
+    case 'add-mile': return mileSheet(null);
     case 'sync-off':
       if (confirm('Turn off sync on this device? Your diary stays here, but new entries won’t be shared.')) sync.signOut();
       return;
@@ -1188,10 +1318,21 @@ function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   if (local && !location.search.includes('sw')) return; // keep local testing fresh
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const sw = navigator.serviceWorker;
+  // When a new version has been downloaded, switch to it straight away.
+  if (sw.controller) sw.addEventListener('controllerchange', () => { updateDue = true; reloadForUpdate(); });
+  sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
+// Never under an open form: then it waits until the form is closed.
+let updateDue = false;
+function reloadForUpdate() {
+  if (!$('.sheet-wrap')) location.reload();
 }
 
 async function init() {
+  db.whenFailed(() => toast('That didn’t save. Reload the page and try again.', 6000));
   await load();
   if (S.meta.habitSet !== HABIT_SET) await setUpHabits();
   $('#view').addEventListener('click', onClick);
@@ -1204,6 +1345,7 @@ async function init() {
     if (!document.hidden && TRACKERS[V.tab] && !$('.sheet-wrap')) renderHabits();
   });
   if (!S.meta.brainSet) await setUpBrain();
+  if (!S.meta.tbdFilled) await fillTbd();
   await colorTitles();
   await loadPins();
   await pinEntries();

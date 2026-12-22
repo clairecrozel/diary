@@ -1,6 +1,6 @@
 // Offline support. Serves the app from the phone's cache, then quietly fetches
 // any newer version in the background so the next launch is up to date.
-const CACHE = 'diary-v17';
+const CACHE = 'diary-v18';
 const PIN_CACHE = 'diary-pins'; // journal pictures and the sync library, kept for offline use
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'db.js', 'sync.js', 'remote.js', 'firebase-config.js', 'manifest.webmanifest', 'pins.json',
