@@ -1034,6 +1034,12 @@ function foldParts(lines, lead) {
     else if (part.title && !part.lead && x.l.startsWith(lead)) part.lead = x;
     else if (x.l || (part.rest.length && part.rest.at(-1).l)) part.rest.push(x); // no empty line first, or twice
   }
+  // A part without that paragraph shows its first line instead.
+  for (const p of parts) {
+    if (!p.title || p.lead || !p.rest.length) continue;
+    p.lead = p.rest.shift();
+    if (p.rest.length && !p.rest[0].l) p.rest.shift();
+  }
   const join = (list) => list.map((x) => x.html).join('');
   return parts.map((p) => !p.title ? join(p.rest) : p.title.html + (p.lead?.html || '') + (p.rest.length
     ? `<details class="r-more"><summary><span class="more">More</span><span class="less">Less</span></summary>${join(p.rest)}</details>` : '')).join('');
@@ -1297,7 +1303,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 27</p>`;
+    <p class="foot">Diary · version 28</p>`;
   showSync();
 }
 

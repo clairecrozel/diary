@@ -134,6 +134,7 @@ La recommandation est de :
 **La règle essentielle :** une pause ne doit pas devenir une punition silencieuse.`,
 }, {
   id: 'gottman-2',
+  fold: 'Le principe',
   name: '2. Les sept niveaux de la Sound Relationship House',
   sub: "L'idée est qu'on ne peut pas construire une relation solide uniquement en apprenant à mieux se disputer. Il faut également construire une amitié profonde, de l'affection, de la confiance, de l'intimité et une vision commune.",
   pin: 'house.jpg',
