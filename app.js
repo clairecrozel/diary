@@ -1031,7 +1031,7 @@ function foldParts(lines, lead) {
   for (const x of lines) {
     const part = parts.at(-1);
     if (x.big) parts.push({ title: x, rest: [] });
-    else if (part.title && !part.lead && x.l.startsWith(lead)) part.lead = x;
+    else if (part.title && !part.lead && [].concat(lead).some((s) => x.l.startsWith(s))) part.lead = x;
     else if (x.l || (part.rest.length && part.rest.at(-1).l)) part.rest.push(x); // no empty line first, or twice
   }
   // A part without that paragraph shows its first line instead.
@@ -1303,7 +1303,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 28</p>`;
+    <p class="foot">Diary · version 29</p>`;
   showSync();
 }
 

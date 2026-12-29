@@ -393,6 +393,113 @@ La confiance se construit par des actes cohérents et répétés : honnêteté, 
 
 ## Commitment – L'engagement
 Choisir activement la relation, reconnaître ses qualités et investir dans sa continuité plutôt que de considérer systématiquement d'autres possibilités dès que les difficultés apparaissent.`,
+}, {
+  id: 'gottman-3',
+  fold: ['Le principe', 'Une repair attempt'],
+  name: '3. Les techniques de communication à utiliser pendant les disputes',
+  sub: 'Cette troisième partie explique comment gérer les situations difficiles concrètement.',
+  pin: 'https://i.pinimg.com/736x/8f/f5/f3/8ff5f31484eacd6506eb5b303d30edde.jpg',
+  text: `# 3.1 The Gentle Start-up : commencer correctement une conversation difficile
+Gottman considère que la manière dont une discussion commence influence fortement la manière dont elle va se dérouler.
+
+Une conversation qui commence par une accusation déclenche souvent une réaction défensive.
+
+La technique consiste à exprimer un problème sans attaquer l'autre.
+
+**La formule :**
+- Je ressens… (émotion)
+- Lorsque… (comportement concret)
+- Parce que… (besoin ou impact)
+- J'aimerais… (demande précise)
+
+**Exemple :**
+« Je me sens frustrée quand nous passons toute la soirée sur nos téléphones, parce que j'ai l'impression qu'on ne passe plus vraiment de temps ensemble. J'aimerais qu'on se réserve quelques soirées sans téléphone. »
+
+**À éviter :**
+« Tu es toujours sur ton téléphone. Tu ne t'intéresses plus à moi. »
+
+La différence est que la première formulation invite à une discussion ; la seconde invite à une défense.
+
+# 3.2 Accepting Influence : accepter l'influence de son partenaire
+C'est un principe particulièrement important dans les couples où les deux personnes ont des personnalités fortes.
+
+**Le principe :** ne pas considérer chaque désaccord comme une bataille qu'il faut gagner.
+
+Accepter l'influence de l'autre signifie être capable de :
+- Écouter son point de vue sans chercher immédiatement à le réfuter.
+- Reconnaître qu'il peut avoir une perspective légitime.
+- Modifier sa position lorsque son argument est pertinent.
+- Chercher une solution qui intègre les besoins des deux personnes.
+
+**Exemple :**
+Un partenaire veut passer les vacances avec sa famille. L'autre préfère partir en voyage.
+
+**Une réaction rigide :**
+« On a déjà passé Noël avec ta famille. Cette année, on fait ce que je veux. »
+
+**Accepter l'influence :**
+« Je comprends que ce soit important pour toi de passer du temps avec ta famille. J'avais envie qu'on parte tous les deux, mais on pourrait envisager quelques jours avec eux et quelques jours en voyage. »
+
+**Attention :** accepter l'influence ne signifie pas céder systématiquement. Cela signifie accepter que la décision finale puisse être différente de celle que l'on aurait prise seul.
+
+# 3.3 Repair Attempts : savoir interrompre une dispute
+C'est un outil extrêmement pratique.
+
+Une repair attempt est une tentative de désescalade pendant une dispute : un geste, une phrase ou une attitude qui cherche à empêcher la conversation de devenir destructrice.
+
+**Exemples :**
+- « Attends, je crois qu'on est en train de s'énerver inutilement. »
+- « Je ne veux pas qu'on se parle comme ça. »
+- « Je suis désolé, je me suis mal exprimé. »
+- « Je comprends ce que tu essaies de me dire. »
+- « On peut recommencer ? »
+- « Je t'aime, même si je ne suis pas d'accord avec toi. »
+
+Une tentative de réparation peut aussi être un geste affectueux, une marque d'humour appropriée ou une proposition de faire une pause.
+
+**Deux éléments sont essentiels :**
+1. Savoir proposer une réparation.
+2. Savoir accepter celle de son partenaire.
+
+Par exemple, si l'un dit « Je suis désolé, je ne voulais pas te blesser », l'autre peut choisir de reconnaître cette tentative plutôt que de poursuivre immédiatement l'attaque.
+
+Cela ne signifie pas qu'il faut abandonner le sujet initial. On peut désamorcer la dispute et reprendre ensuite le problème.
+
+# 3.4 Physiological Self-Soothing : apprendre à réguler ses émotions
+Cette technique est particulièrement utile pour les couples qui ont des disputes très intenses.
+
+Quand une personne est physiologiquement submergée, elle ne peut plus traiter correctement les informations émotionnelles de la conversation.
+
+**Elle risque de :**
+- Interpréter les paroles de l'autre comme des attaques.
+- Ne plus être capable d'écouter.
+- Réagir impulsivement.
+- Dire des choses qu'elle regrettera.
+- Se fermer complètement.
+
+**La technique :**
+1. Reconnaître les signes physiques de montée du stress.
+2. Interrompre la conversation sans agressivité.
+3. Prendre au moins 20 minutes de pause.
+4. Marcher, respirer, écouter de la musique ou faire une activité apaisante.
+5. Éviter de préparer mentalement sa contre-attaque.
+6. Revenir à la conversation une fois calmé.
+
+**Le point essentiel :** la pause doit avoir une durée et une intention claires. Ce n'est pas une manière de fuir le conflit.
+
+# 3.5 Compromise : trouver un compromis sans que l'un perde systématiquement
+Gottman recommande de distinguer les besoins fondamentaux des préférences négociables.
+
+Prenons un exemple : un partenaire souhaite sortir davantage, l'autre préfère rester à la maison.
+
+**Il faut identifier :**
+- Les besoins essentiels : pourquoi est-ce important ?
+- Les préférences : qu'est-ce qui pourrait être modifié ?
+- Les limites : qu'est-ce qui est réellement non négociable ?
+
+On peut ensuite rechercher une solution qui respecte les deux.
+
+Le but n'est pas de diviser systématiquement les choses en deux, mais de trouver une solution dans laquelle chacun retrouve quelque chose d'important.`,
 }];
 
 // Turns that into a note plus its colours (one digit per character: 0 normal, 1 red, 3 green, 4 blue).
