@@ -1,7 +1,8 @@
 // The ready-made sections of Food & Beauty > Gottman.
-// How the text is written here: "# " big title, "## " green title, "**…**" blue words, "- " bullet.
+// How the text is written here: "# " big title, "## " green title, "**…**" blue words, "- " bullet, "|" between two table columns.
 const TEXTS = [{
   id: 'gottman-1',
+  fold: "Ce que c'est", // under each big title only this paragraph shows; the rest opens with More
   name: '1. Les quatre cavaliers',
   sub: 'Les mécanismes qui détruisent la communication',
   pin: 'https://i.pinimg.com/736x/7f/76/7d/7f767dbb62f203bcc35a4b50b02c3001.jpg',
@@ -131,6 +132,266 @@ La recommandation est de :
 « Je suis trop énervé pour avoir une conversation constructive maintenant. J'ai besoin de 30 minutes pour me calmer. Je ne cherche pas à éviter le sujet et je veux qu'on en reparle après. »
 
 **La règle essentielle :** une pause ne doit pas devenir une punition silencieuse.`,
+}, {
+  id: 'gottman-2',
+  name: '2. Les sept niveaux de la Sound Relationship House',
+  sub: "L'idée est qu'on ne peut pas construire une relation solide uniquement en apprenant à mieux se disputer. Il faut également construire une amitié profonde, de l'affection, de la confiance, de l'intimité et une vision commune.",
+  pin: 'house.jpg',
+  text: `# Niveau 1 – Build Love Maps : connaître le monde intérieur de son partenaire
+C'est le fondement de la relation.
+
+**Le principe :** connaître véritablement la personne avec laquelle on partage sa vie, y compris lorsque celle-ci évolue.
+
+Beaucoup de couples connaissent parfaitement leurs habitudes logistiques, mais beaucoup moins leur monde intérieur.
+
+On sait ce que l'autre aime manger, ses horaires de travail et ses obligations, mais on ne sait pas nécessairement :
+- Ce qui l'inquiète profondément.
+- Ce qui le stresse actuellement.
+- Ce qu'il aimerait changer dans sa vie.
+- Ce qui lui manque.
+- Ce dont il est fier.
+- Ce qu'il aimerait accomplir dans les prochaines années.
+- Ce qui le fait se sentir aimé ou rejeté.
+
+**Comment l'appliquer :**
+Consacrer régulièrement du temps à poser des questions qui vont au-delà de la logistique quotidienne.
+
+**Exemples :**
+- Qu'est-ce qui te préoccupe le plus en ce moment ?
+- Qu'est-ce qui te donne le plus de satisfaction dans ta vie actuellement ?
+- Y a-t-il quelque chose que tu aimerais changer dans ton travail ?
+- Qu'est-ce qui te manque de notre vie d'avant ?
+- Quelle est ta plus grande inquiétude pour les prochaines années ?
+- Qu'est-ce que tu aimerais que je comprenne mieux à propos de toi ?
+
+Il faut écouter les réponses sans immédiatement proposer de solutions.
+
+# Niveau 2 – Share Fondness and Admiration : entretenir l'admiration
+**Le principe :** ne pas laisser la familiarité transformer les qualités de son partenaire en éléments invisibles ou considérés comme acquis.
+
+Dans les relations de longue durée, les partenaires peuvent progressivement se concentrer davantage sur ce qui les agace que sur ce qu'ils apprécient.
+
+On remarque que l'autre n'a pas fait quelque chose, mais plus qu'il a fait dix autres choses correctement.
+
+On finit par prendre ses efforts pour acquis.
+
+Gottman recommande de développer activement une culture de gratitude, d'affection et de respect.
+
+**Trois comportements à développer :**
+1. Exprimer explicitement son appréciation.
+2. Reconnaître les efforts, même imparfaits.
+3. Se rappeler les qualités positives de son partenaire, notamment pendant les périodes de tension.
+
+**Exemple :**
+Imagine que ton partenaire ait organisé une sortie familiale, mais qu'il ait oublié plusieurs détails.
+
+Une réaction centrée sur les défauts serait : « Tu n'as encore rien anticipé correctement. »
+
+Une réaction qui préserve l'admiration serait : « Merci d'avoir organisé cette sortie. J'ai apprécié que tu prennes l'initiative. Il faudra juste qu'on améliore un peu l'organisation la prochaine fois. »
+
+Cela ne signifie pas qu'il faut éviter les remarques négatives ou accepter un comportement problématique. Il s'agit de ne pas laisser les frustrations effacer toute reconnaissance.
+
+# Niveau 3 – Turn Towards Instead of Away : répondre aux demandes de connexion
+C'est l'un des concepts les plus intéressants de Gottman.
+
+**Le principe :** les relations se construisent à travers une multitude de petites interactions quotidiennes, pas seulement à travers les grands moments romantiques.
+
+Gottman appelle ces interactions des bids for connection : des tentatives de connexion émotionnelle.
+
+Elles peuvent être explicites ou extrêmement subtiles.
+
+**Exemples :**
+- « Regarde ce que j'ai vu aujourd'hui. »
+- « Tu sais ce qui m'est arrivé au travail ? »
+- « Je suis épuisé aujourd'hui. »
+- Un regard, un sourire, un geste affectueux.
+- Une tentative de plaisanterie.
+- Une demande d'attention ou de réassurance.
+
+À chaque fois, le partenaire peut répondre de trois manières :
+**Réaction**|**Exemple**
+Turning towards|« Ah oui ? Raconte-moi ! »
+Turning away|Continuer à regarder son téléphone sans répondre.
+Turning against|« Tu ne peux pas me laisser tranquille deux minutes ? »
+
+**Pourquoi ces petits moments sont essentiels :**
+Imagine un couple dans lequel l'un des partenaires essaie régulièrement de partager des choses, de raconter sa journée ou de créer de petits moments de complicité.
+
+Si l'autre répond systématiquement de manière distraite ou indifférente, le premier finit par arrêter de faire ces tentatives.
+
+La distance émotionnelle s'installe progressivement, sans nécessairement qu'il y ait une grosse dispute.
+
+**Comment l'appliquer :**
+- Poser son téléphone lorsqu'on nous parle.
+- Réagir lorsqu'on nous sollicite.
+- Montrer de la curiosité.
+- Initier soi-même des interactions.
+- Ne pas considérer les demandes d'attention comme des interruptions systématiques.
+
+**Un point important :** il n'est pas nécessaire d'être disponible à chaque seconde. On peut dire : « Je termine quelque chose et je viens t'écouter dans cinq minutes », puis réellement le faire.
+
+# Niveau 4 – The Positive Perspective : développer une interprétation bienveillante
+**Le principe :** avoir suffisamment de confiance et de reconnaissance mutuelles pour ne pas interpréter systématiquement les comportements de l'autre de la manière la plus négative possible.
+
+**Prenons un exemple.**
+Ton partenaire rentre à la maison et ne te demande pas comment s'est passée ta journée.
+
+Deux interprétations sont possibles :
+- Interprétation négative : « Il ne s'intéresse pas à moi. »
+- Interprétation bienveillante : « Il a probablement eu une journée difficile. Je vais lui demander comment il va. »
+
+Cela ne signifie pas qu'il faut systématiquement trouver des excuses à l'autre.
+
+La différence est entre :
+- Attribuer automatiquement de mauvaises intentions.
+- Rester ouvert à plusieurs explications possibles.
+
+Dans un couple qui fonctionne bien, les partenaires ont tendance à interpréter les maladresses de l'autre avec davantage de bienveillance, parce qu'ils disposent d'une réserve de confiance et d'expériences positives.
+
+**Comment l'appliquer :**
+Quand quelque chose te contrarie, demande-toi :
+1. Est-ce que je connais réellement son intention ?
+2. Existe-t-il une autre explication plausible ?
+3. Est-ce un comportement isolé ou un véritable schéma récurrent ?
+4. Ai-je suffisamment exprimé ce dont j'ai besoin ?
+
+Cette dernière question est importante : on ne peut pas attendre de l'autre qu'il devine systématiquement nos besoins.
+
+# Niveau 5 – Manage Conflict : apprendre à gérer les désaccords
+C'est l'étage consacré à la gestion des conflits.
+
+Gottman fait une distinction fondamentale : certains problèmes peuvent être résolus, tandis que d'autres sont permanents.
+
+Selon les recherches présentées par le Gottman Institute, environ 69 % des conflits de couple seraient des problèmes perpétuels, liés à des différences de personnalité, de valeurs ou de besoins.
+
+## A. Solvable problems : les problèmes résolubles
+Ce sont des problèmes concrets qui peuvent faire l'objet d'un accord pratique.
+
+**Exemples :**
+- Qui fait les courses ?
+- Comment répartir les tâches domestiques ?
+- Quel budget consacrer aux vacances ?
+- Comment organiser les week-ends ?
+
+**La méthode consiste à :**
+1. Définir précisément le problème.
+2. Exprimer les besoins de chacun.
+3. Éviter les critiques personnelles.
+4. Proposer plusieurs solutions.
+5. Choisir une solution acceptable pour les deux.
+6. Vérifier après quelque temps si elle fonctionne.
+
+## B. Perpetual problems : les problèmes perpétuels
+Ce sont des désaccords qui reviennent parce qu'ils reflètent des différences plus profondes.
+
+**Exemples :**
+**Partenaire A**|**Partenaire B**
+A besoin de beaucoup de temps ensemble.|A besoin de davantage d'indépendance.
+Préfère économiser.|Préfère profiter davantage du présent.
+Aime planifier.|Préfère improviser.
+Recherche beaucoup de discussions émotionnelles.|Préfère traiter les problèmes de manière pragmatique.
+Veut vivre près de sa famille.|Préfère vivre à l'étranger.
+
+L'erreur est de penser que l'un doit nécessairement convaincre l'autre de changer.
+
+Gottman considère qu'il faut plutôt comprendre la signification profonde de ces différences et trouver une manière de vivre avec elles.
+
+## C. Dreams Within Conflict : comprendre le rêve caché derrière le désaccord
+C'est une technique particulièrement intéressante.
+
+Derrière un désaccord apparemment pratique se cache parfois un besoin émotionnel ou une aspiration personnelle.
+
+**Exemple :**
+Un couple se dispute régulièrement parce que l'un veut économiser davantage et l'autre dépenser plus.
+
+À première vue, le problème concerne l'argent.
+
+Mais en creusant :
+- Pour le premier, économiser signifie sécurité, stabilité et protection de la famille.
+- Pour le second, dépenser signifie liberté, plaisir, spontanéité et profiter de la vie.
+
+Le conflit n'est donc pas simplement financier. Il oppose deux conceptions de la sécurité et du bonheur.
+
+L'exercice consiste à comprendre le rêve ou la valeur que l'autre essaie de protéger.
+
+**Les questions à poser :**
+- Pourquoi cette question est-elle si importante pour toi ?
+- Qu'est-ce que cela représente personnellement ?
+- Quelle expérience de ton enfance ou de ta vie influence ton point de vue ?
+- Qu'est-ce qui te ferait le plus peur si on faisait les choses différemment ?
+- Quelle partie de ta position est non négociable ?
+- Sur quelle partie pourrais-tu être flexible ?
+
+L'objectif n'est pas forcément de résoudre le désaccord, mais de faire en sorte que chacun se sente compris et respecté.
+
+# Niveau 6 – Make Life Dreams Come True : soutenir les aspirations de son partenaire
+**Le principe :** un couple solide ne se contente pas de gérer la vie quotidienne ; il permet à chacun de continuer à poursuivre ses propres ambitions.
+
+On peut facilement tomber dans une relation exclusivement fonctionnelle :
+- Travail.
+- Enfants.
+- Maison.
+- Finances.
+- Organisation.
+- Responsabilités.
+
+Et progressivement oublier que chacun reste une personne avec ses propres rêves.
+
+Gottman insiste sur l'importance de soutenir activement les aspirations de son partenaire.
+
+**Exemples :**
+- Encourager un changement de carrière.
+- Soutenir un projet entrepreneurial.
+- Accepter qu'un partenaire ait besoin de temps pour développer une passion.
+- Prendre au sérieux ses ambitions personnelles.
+- Participer à la recherche de solutions lorsque les objectifs individuels créent des contraintes pour le couple.
+
+**Comment l'appliquer :**
+Chacun identifie trois ambitions personnelles importantes.
+
+Pour chacune, discuter de :
+- Pourquoi cet objectif compte.
+- Ce qui empêche actuellement de l'atteindre.
+- Quel soutien serait utile.
+- Comment le couple pourrait faciliter sa réalisation.
+
+L'idée est que les ambitions de l'un ne soient pas automatiquement perçues comme des menaces pour l'autre.
+
+# Niveau 7 – Create Shared Meaning : construire une vie commune qui a du sens
+C'est le niveau le plus profond de la maison.
+
+**Le principe :** construire une identité commune, des valeurs, des traditions et une vision de la vie que les deux partenaires ont envie de partager.
+
+Un couple ne doit pas être uniquement une association logistique qui fonctionne.
+
+Il doit également avoir un sentiment de direction commune.
+
+**Exemples :**
+- Quelle importance accordons-nous à la famille ?
+- Quel type de parents voulons-nous être ?
+- Quelle place le travail doit-il occuper dans nos vies ?
+- Quel mode de vie voulons-nous construire ?
+- Quelles traditions voulons-nous transmettre ?
+- Quelle place souhaitons-nous donner aux voyages, aux amis, à la famille et aux expériences ?
+
+Cela peut également passer par des rituels très simples :
+- Un dîner hebdomadaire à deux.
+- Une tradition familiale.
+- Un moment quotidien pour discuter sans téléphone.
+- Des vacances organisées autour d'un projet commun.
+
+Le but est de construire un sentiment de « nous » sans faire disparaître les individualités.
+
+# Les fondations : Trust et Commitment
+La maison repose également sur deux fondations essentielles :
+
+## Trust – La confiance
+Avoir la conviction que son partenaire agit en tenant compte de notre bien-être, même lorsqu'il n'est pas présent.
+
+La confiance se construit par des actes cohérents et répétés : honnêteté, fiabilité, transparence et attention portée aux besoins de l'autre.
+
+## Commitment – L'engagement
+Choisir activement la relation, reconnaître ses qualités et investir dans sa continuité plutôt que de considérer systématiquement d'autres possibilités dès que les difficultés apparaissent.`,
 }];
 
 // Turns that into a note plus its colours (one digit per character: 0 normal, 1 red, 3 green, 4 blue).
@@ -142,6 +403,7 @@ function coloured(text) {
     if (line.startsWith('# ')) return add(line.slice(2), '1');
     if (line.startsWith('## ')) return add(line.slice(3), '3');
     if (line.startsWith('- ')) line = '• ' + line.slice(2);
+    line = line.replace('|', '\t');
     line.split('**').forEach((part, n) => add(part, n % 2 ? '4' : '0'));
   });
   return { note, ink };

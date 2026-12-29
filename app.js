@@ -1025,17 +1025,39 @@ function renderFood() {
   $('#view').innerHTML = html;
 }
 
+// Shows each big title with the paragraph that starts with `lead`; the rest unfolds with More.
+function foldParts(lines, lead) {
+  const parts = [{ rest: [] }];
+  for (const x of lines) {
+    const part = parts.at(-1);
+    if (x.big) parts.push({ title: x, rest: [] });
+    else if (part.title && !part.lead && x.l.startsWith(lead)) part.lead = x;
+    else if (x.l || (part.rest.length && part.rest.at(-1).l)) part.rest.push(x); // no empty line first, or twice
+  }
+  const join = (list) => list.map((x) => x.html).join('');
+  return parts.map((p) => !p.title ? join(p.rest) : p.title.html + (p.lead?.html || '') + (p.rest.length
+    ? `<details class="r-more"><summary><span class="more">More</span><span class="less">Less</span></summary>${join(p.rest)}</details>` : '')).join('');
+}
+
 // Gottman sections open as a page to read; Edit is a button there.
 function readSheet(f) {
   const pin = foodPin(f), note = f.note || '', ink = fitInk(f.ink, note.length);
   let at = 0;
-  // A line that is coloured from start to end is a title: larger when it starts with a number.
-  const body = note.split('\n').map((l) => {
+  // A line that is coloured from start to end is a title, the red ones larger.
+  // A line with a tab in it is a table row (that is also how a table arrives when it is pasted).
+  const lines = note.split('\n').map((l) => {
     const c = ink.slice(at, at + l.length);
     at += l.length + 1;
+    if (l.includes('\t')) {
+      let from = 0;
+      return { l, html: `<div class="r-row">${l.split('\t').map((cell) => { const part = c.slice(from, from + cell.length); from += cell.length + 1; return `<span>${inkHtml(cell, part)}</span>`; }).join('')}</div>` };
+    }
     const title = l && c[0] !== '0' && c === c[0].repeat(l.length);
-    return `<div class="${title ? (/^\d/.test(l) ? 'r-big' : 'r-head') : l ? '' : 'r-gap'}">${l ? noteHtml(l, c) : ''}</div>`;
-  }).join('');
+    const big = title && c[0] === '1';
+    return { l, big, html: `<div class="${big ? 'r-big' : title ? 'r-head' : l ? '' : 'r-gap'}">${l ? noteHtml(l, c) : ''}</div>` };
+  });
+  const fold = GOTTMAN.find((g) => g.id === f.id)?.fold;
+  const body = fold ? foldParts(lines, fold) : lines.map((x) => x.html).join('');
   openSheet(`
     <div class="ed-bar r-bar">
       <button class="btn ghost sm" data-act="edit">Edit</button>
@@ -1043,7 +1065,7 @@ function readSheet(f) {
     </div>
     <h2 class="sheet-title r-title">${esc(f.name)}</h2>
     ${f.sub ? `<p class="r-sub">${esc(f.sub)}</p>` : ''}
-    ${pin ? `<div class="r-pic"><span class="taped"><img src="${esc(pin)}" alt=""></span></div>` : ''}
+    ${pin ? `<div class="r-pic${pin.startsWith('https:') ? '' : ' wide'}"><span class="taped"><img src="${esc(pin)}" alt=""></span></div>` : ''}
     <div class="r-text">${body}</div>`, (sh, close) => {
     sh.addEventListener('click', (ev) => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
@@ -1275,7 +1297,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 25</p>`;
+    <p class="foot">Diary · version 26</p>`;
   showSync();
 }
 
