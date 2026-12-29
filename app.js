@@ -1012,7 +1012,7 @@ function foodItems(list) {
 function renderFood() {
   const cur = FOOD[V.food];
   const items = foodItems(V.food), reads = V.food === 'gottman';
-  let html = `<h1 class="page-title">Food &amp; Beauty</h1>
+  let html = `<h1 class="page-title">Keep in mind</h1>
     <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
@@ -1297,7 +1297,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 26</p>`;
+    <p class="foot">Diary · version 27</p>`;
   showSync();
 }
 
