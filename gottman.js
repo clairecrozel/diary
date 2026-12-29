@@ -2,7 +2,7 @@
 // How the text is written here: "# " big title, "## " green title, "**…**" blue words, "- " bullet, "|" between two table columns.
 const TEXTS = [{
   id: 'gottman-1',
-  fold: "Ce que c'est", // under each big title only this paragraph shows; the rest opens with More
+  fold: "Ce que c'est", // under each big title only this paragraph shows; the rest opens with Read more
   name: '1. Les quatre cavaliers',
   sub: 'Les mécanismes qui détruisent la communication',
   pin: 'https://i.pinimg.com/736x/7f/76/7d/7f767dbb62f203bcc35a4b50b02c3001.jpg',
@@ -500,6 +500,75 @@ Prenons un exemple : un partenaire souhaite sortir davantage, l'autre préfère 
 On peut ensuite rechercher une solution qui respecte les deux.
 
 Le but n'est pas de diviser systématiquement les choses en deux, mais de trouver une solution dans laquelle chacun retrouve quelque chose d'important.`,
+}, {
+  id: 'gottman-4',
+  fold: 'Le principe', // none here, so the line saying when and how long shows
+  name: '4. Les exercices pratiques à faire ensemble',
+  pin: 'https://i.pinimg.com/736x/01/e5/e9/01e5e9052f71d74da5c218266b1bb915.jpg',
+  text: `# Exercice 1 – The Stress-Reducing Conversation
+**Quotidien · 15–20 minutes**
+Chaque partenaire dispose d'environ 10 minutes pour parler de sa journée, de ses frustrations ou de ses préoccupations.
+
+L'autre doit écouter sans chercher à résoudre le problème.
+
+**Questions utiles :**
+- Qu'est-ce qui t'a stressé aujourd'hui ?
+- Qu'est-ce qui t'a rendu heureux ?
+- Y a-t-il quelque chose qui t'a contrarié ?
+- Comment puis-je te soutenir ?
+
+**Règle :** pendant cette conversation, on parle des difficultés extérieures au couple, pas des problèmes relationnels entre les deux partenaires.
+
+# Exercice 2 – The State of the Union Meeting
+**Hebdomadaire · 30–60 minutes**
+Une réunion hebdomadaire pour faire le point sur la relation.
+
+**Elle suit une structure précise :**
+1. Exprimer cinq choses que l'on a appréciées chez l'autre pendant la semaine.
+2. Discuter des difficultés rencontrées, sans accusations.
+3. Identifier un problème à résoudre.
+4. Chercher ensemble une solution.
+5. Discuter de ce que chacun attend de la semaine suivante.
+
+L'objectif est de ne pas attendre que les frustrations s'accumulent pour en parler.
+
+# Exercice 3 – Aftermath of a Fight
+**Après une dispute importante · 20–30 minutes**
+L'objectif est de revenir sur une dispute une fois que les deux partenaires sont calmés.
+
+**Chacun répond à ces questions :**
+- Qu'est-ce qui a déclenché ma réaction ?
+- Qu'ai-je ressenti pendant la dispute ?
+- Qu'est-ce qui m'a particulièrement blessé ?
+- Quelle était ma part de responsabilité ?
+- Qu'est-ce que j'aurais aimé que mon partenaire comprenne ?
+- Comment aurions-nous pu gérer cette situation différemment ?
+
+L'objectif n'est pas de déterminer qui avait raison, mais de comprendre comment le conflit a dégénéré.
+
+# Exercice 4 – Dreams Within Conflict
+**Pour les conflits récurrents**
+Choisir un désaccord qui revient régulièrement.
+
+**Chacun explique :**
+- Pourquoi cette question est importante.
+- Ce qu'elle représente personnellement.
+- Les expériences passées qui influencent son opinion.
+- Ses besoins et ses peurs.
+- Les éléments sur lesquels il pourrait faire des compromis.
+
+On cherche à comprendre le sens profond du désaccord plutôt qu'à convaincre l'autre.
+
+# Exercice 5 – Love Maps
+**Régulièrement · 15 minutes**
+Se poser mutuellement des questions sur son monde intérieur.
+
+**Exemples :**
+- Quel est actuellement ton plus grand objectif personnel ?
+- Quelle est ta plus grande source de stress ?
+- Qu'est-ce que tu aimerais faire davantage dans notre vie ?
+- Qu'est-ce qui te manque le plus ?
+- Quelle est une chose que tu aimerais que je comprenne mieux ?`,
 }];
 
 // Turns that into a note plus its colours (one digit per character: 0 normal, 1 red, 3 green, 4 blue).

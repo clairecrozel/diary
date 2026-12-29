@@ -1025,7 +1025,7 @@ function renderFood() {
   $('#view').innerHTML = html;
 }
 
-// Shows each big title with the paragraph that starts with `lead`; the rest unfolds with More.
+// Shows each big title with the paragraph that starts with `lead`; the rest unfolds with Read more.
 function foldParts(lines, lead) {
   const parts = [{ rest: [] }];
   for (const x of lines) {
@@ -1042,7 +1042,7 @@ function foldParts(lines, lead) {
   }
   const join = (list) => list.map((x) => x.html).join('');
   return parts.map((p) => !p.title ? join(p.rest) : p.title.html + (p.lead?.html || '') + (p.rest.length
-    ? `<details class="r-more"><summary><span class="more">More</span><span class="less">Less</span></summary>${join(p.rest)}</details>` : '')).join('');
+    ? `<details class="r-more"><summary><span class="more">Read more &gt;&gt;</span><span class="less">Read less</span></summary>${join(p.rest)}</details>` : '')).join('');
 }
 
 // Gottman sections open as a page to read; Edit is a button there.
@@ -1303,7 +1303,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 29</p>`;
+    <p class="foot">Diary · version 30</p>`;
   showSync();
 }
 
