@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import { GOTTMAN } from './gottman.js';
 import * as sync from './sync.js';
 
 /* ================= helpers ================= */
@@ -815,6 +816,7 @@ const FOOD = {
   avoid: { label: 'glucose crash - avoid', field: 'Section title', add: 'New section', empty: 'Nothing to avoid yet', example: 'e.g. what gave you a crash' },
   hair: { label: 'Hair', field: 'Section title', add: 'New section in Hair', empty: 'Nothing for hair yet', example: 'e.g. hair mask' },
   skin: { label: 'Skin', field: 'Section title', add: 'New section in Skin', empty: 'Nothing for skin yet', example: 'e.g. sunscreen' },
+  gottman: { label: 'Gottman', field: 'Section title', add: 'New section in Gottman', empty: 'Nothing here yet', example: 'e.g. 2. Les besoins' },
 };
 
 // Protein reference tables: [food, portion, protein, portion photo file].
@@ -999,9 +1001,17 @@ function foodPin(f) {
 }
 const nextFoodPin = (not) => nextPin(not, FOOD_PINS, S.food.map(foodPin)) || '';
 
+// Gottman starts with ready-made sections. Like the roadmap ones, they are only saved once you
+// change them. A deleted one is remembered as `gone`.
+function foodItems(list) {
+  const saved = S.food.filter((f) => f.list === list);
+  const ready = list === 'gottman' ? GOTTMAN.filter((g) => !saved.some((f) => f.id === g.id)) : [];
+  return [...ready, ...saved].filter((f) => !f.gone).sort((a, b) => a.createdAt - b.createdAt);
+}
+
 function renderFood() {
   const cur = FOOD[V.food];
-  const items = S.food.filter((f) => f.list === V.food).sort((a, b) => a.createdAt - b.createdAt);
+  const items = foodItems(V.food), reads = V.food === 'gottman';
   let html = `<h1 class="page-title">Food &amp; Beauty</h1>
     <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
@@ -1009,10 +1019,38 @@ function renderFood() {
   else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
   for (const [i, f] of items.entries()) {
     const pin = foodPin(f);
-    html += `<button class="food-item" data-food="${f.id}">${pin ? `<span class="f-pin${i % 2 ? ' left' : ''}"><span class="taped"><img src="${esc(pin)}" alt="" loading="lazy"></span></span>` : ''}<span class="f-name">${esc(f.name)}</span>${f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
+    html += `<button class="food-item" data-food="${f.id}">${pin ? `<span class="f-pin${i % 2 ? ' left' : ''}"><span class="taped"><img src="${esc(pin)}" alt="" loading="lazy"></span></span>` : ''}<span class="f-name">${esc(f.name)}</span>${reads ? (f.sub ? `<small>${esc(f.sub)}</small>` : '') + '<small class="f-more">Tap to read</small>' : f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
   }
   html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
+}
+
+// Gottman sections open as a page to read; Edit is a button there.
+function readSheet(f) {
+  const pin = foodPin(f), note = f.note || '', ink = fitInk(f.ink, note.length);
+  let at = 0;
+  // A line that is coloured from start to end is a title: larger when it starts with a number.
+  const body = note.split('\n').map((l) => {
+    const c = ink.slice(at, at + l.length);
+    at += l.length + 1;
+    const title = l && c[0] !== '0' && c === c[0].repeat(l.length);
+    return `<div class="${title ? (/^\d/.test(l) ? 'r-big' : 'r-head') : l ? '' : 'r-gap'}">${l ? noteHtml(l, c) : ''}</div>`;
+  }).join('');
+  openSheet(`
+    <div class="ed-bar r-bar">
+      <button class="btn ghost sm" data-act="edit">Edit</button>
+      <button class="btn sm" data-act="done">Done</button>
+    </div>
+    <h2 class="sheet-title r-title">${esc(f.name)}</h2>
+    ${f.sub ? `<p class="r-sub">${esc(f.sub)}</p>` : ''}
+    ${pin ? `<div class="r-pic"><span class="taped"><img src="${esc(pin)}" alt=""></span></div>` : ''}
+    <div class="r-text">${body}</div>`, (sh, close) => {
+    sh.addEventListener('click', (ev) => {
+      const act = ev.target.closest('[data-act]')?.dataset.act;
+      if (act) close();
+      if (act === 'edit') foodSheet(f);
+    });
+  }, { full: true });
 }
 
 function foodSheet(item) {
@@ -1022,7 +1060,8 @@ function foodSheet(item) {
   openSheet(`
     <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
     <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
-    <label class="field"><span>Notes (optional)</span>
+    ${f.list === 'gottman' ? `<label class="field"><span>Subtitle (optional)</span><input name="sub" value="${esc(f.sub || '')}" autocomplete="off"></label>` : ''}
+    <label class="field"><span>${f.list === 'gottman' ? 'Text' : 'Notes (optional)'}</span>
       <div class="ink-box"><div class="ink-mirror" aria-hidden="true"></div><textarea name="note" rows="7">${esc(f.note)}</textarea></div></label>
     <div class="note-tools">
       <button type="button" class="pill bullet-btn">• Bullet</button>
@@ -1054,9 +1093,14 @@ function foodSheet(item) {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'cancel') close();
       if (act === 'pin-next' || act === 'pin-none') { pin = act === 'pin-next' ? nextFoodPin(pin) : ''; showPin(); }
-      if (act === 'del') {
+      if (act === 'del' && (f.list !== 'gottman' || confirm(`Delete “${f.name}” and its text? This can’t be undone.`))) {
+        const ready = GOTTMAN.some((g) => g.id === f.id);
         S.food = S.food.filter((x) => x.id !== f.id);
-        await db.del('food', f.id);
+        if (ready) { // remembers not to show it again
+          const rec = { id: f.id, list: f.list, name: '', note: '', gone: true, createdAt: f.createdAt };
+          S.food.push(rec);
+          await db.put('food', rec);
+        } else await db.del('food', f.id);
         close();
         render();
       }
@@ -1064,6 +1108,7 @@ function foodSheet(item) {
         const name = nameIn.value.trim();
         if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
         const rec = { ...f, id: f.id || uid(), name, pin, note: noteIn.value.trim(), ink: colours.value(), createdAt: f.createdAt || Date.now() };
+        if (f.list === 'gottman') rec.sub = $('[name=sub]', sh).value.trim();
         const i = S.food.findIndex((x) => x.id === rec.id);
         if (i < 0) S.food.push(rec); else S.food[i] = rec;
         await db.put('food', rec);
@@ -1230,7 +1275,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 24</p>`;
+    <p class="foot">Diary · version 25</p>`;
   showSync();
 }
 
@@ -1377,7 +1422,10 @@ async function onClick(e) {
   if (ds.book) return bookSheet(S.books.find((x) => x.id === ds.book));
   if (ds.flip) return flipPortion(el);
   if (ds.mile) return mileSheet(milestones().find((x) => x.id === ds.mile));
-  if (ds.food) return foodSheet(S.food.find((x) => x.id === ds.food));
+  if (ds.food) {
+    const f = foodItems(V.food).find((x) => x.id === ds.food);
+    return f.list === 'gottman' ? readSheet(f) : foodSheet(f);
+  }
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
   if (ds.tbrDone) {
     const t = S.toread.find((x) => x.id === ds.tbrDone);
@@ -1397,6 +1445,7 @@ async function onClick(e) {
     case 'food-avoid': V.food = 'avoid'; return renderFood();
     case 'food-hair': V.food = 'hair'; return renderFood();
     case 'food-skin': V.food = 'skin'; return renderFood();
+    case 'food-gottman': V.food = 'gottman'; return renderFood();
     case 'add-food': return foodSheet(null);
     case 'road-art': V.road = 'art'; return renderRoadmaps();
     case 'road-podcast': V.road = 'podcast'; return renderRoadmaps();
