@@ -817,6 +817,7 @@ const FOOD = {
   hair: { label: 'Hair', field: 'Section title', add: 'New section in Hair', empty: 'Nothing for hair yet', example: 'e.g. hair mask' },
   skin: { label: 'Skin', field: 'Section title', add: 'New section in Skin', empty: 'Nothing for skin yet', example: 'e.g. sunscreen' },
   gottman: { label: 'Gottman', field: 'Section title', add: 'New section in Gottman', empty: 'Nothing here yet', example: 'e.g. 2. Les besoins' },
+  military: { label: 'Military Macro', field: 'Name', add: 'New in Military Macro', example: 'e.g. Global Security Briefing', groups: { podcasts: 'Podcasts', newsletters: 'Newsletters' } },
 };
 
 // Protein reference tables: [food, portion, protein, portion photo file].
@@ -999,27 +1000,50 @@ function foodPin(f) {
   const score = (p) => [...(f.id + p)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
   return FOOD_PINS.reduce((best, p) => (!best || score(p) > score(best) ? p : best), '');
 }
+// Podcast covers get the same stamp frame as the books; other pictures are taped.
+const foodPicture = (pin, alt = '') => (pin.includes('.mzstatic.com/')
+  ? `<span class="cover square"><img src="${esc(pin)}" alt="${alt}" loading="lazy"></span>`
+  : `<span class="taped"><img src="${esc(pin)}" alt="${alt}" loading="lazy"></span>`);
 const nextFoodPin = (not) => nextPin(not, FOOD_PINS, S.food.map(foodPin)) || '';
 
-// Gottman starts with ready-made sections. Like the roadmap ones, they are only saved once you
-// change them. A deleted one is remembered as `gone`.
+// What Military Macro starts with.
+const MILITARY = [
+  { name: 'Global Security Briefing', note: 'RUSI', pin: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/37/8e/fe/378efee9-0be1-c5cf-b9fa-43f69b544fda/mza_2571466634186281743.png/600x600bb.jpg' },
+  { name: 'The Last Line of Defense', note: 'CSIS', pin: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/04/28/15/0428151e-3e85-da96-7784-b41160fbf7cd/mza_10883018169271214458.jpg/600x600bb.jpg' },
+  { name: 'Defence Forward Podcast', note: 'FWD', pin: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0a/65/8f/0a658fe9-ba20-0d5d-0981-09cf71a5446c/mza_12881962404910432826.png/600x600bb.jpg' },
+  { name: 'Drone Wars Podcast', note: '', pin: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/e2/c8/06/e2c80693-dc0a-b841-b77e-9b372a817e3c/mza_1425168876632677125.jpg/600x600bb.jpg' },
+  { name: 'Global News Podcast', note: 'BBC World Service', pin: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/f1/4f/d1/f14fd1cf-7b5c-0bb7-683d-325c83bb089e/mza_17540730169954302156.jpg/600x600bb.jpg' },
+  { list: 'newsletters', name: 'RUSI', note: '', pin: 'https://i.pinimg.com/736x/bb/06/b6/bb06b6c83edfdbd534d9c9d931c5164c.jpg' },
+  { list: 'newsletters', name: 'Cove', note: '', pin: 'https://i.pinimg.com/736x/f6/da/28/f6da28f5b335579d09a16cda80813c34.jpg' },
+].map((p, i) => ({ list: 'podcasts', ...p, id: `military-${i + 1}`, createdAt: i + 1 }));
+
+// Gottman and Military Macro start with ready-made entries. Like the roadmap ones, they are only saved
+// once you change them. A deleted one is remembered as `gone`.
+const READY = [...GOTTMAN, ...MILITARY];
 function foodItems(list) {
   const saved = S.food.filter((f) => f.list === list);
-  const ready = list === 'gottman' ? GOTTMAN.filter((g) => !saved.some((f) => f.id === g.id)) : [];
+  const ready = READY.filter((g) => g.list === list && !S.food.some((f) => f.id === g.id));
   return [...ready, ...saved].filter((f) => !f.gone).sort((a, b) => a.createdAt - b.createdAt);
 }
 
+// Everything in the open tab; Military Macro is split into smaller lists.
+const tabItems = () => Object.keys(FOOD[V.food].groups || { [V.food]: 1 }).flatMap(foodItems);
+
 function renderFood() {
   const cur = FOOD[V.food];
-  const items = foodItems(V.food), reads = V.food === 'gottman';
+  const items = tabItems(), reads = V.food === 'gottman';
   let html = `<h1 class="page-title">Keep in mind</h1>
     <div class="food-tabs" role="tablist">${Object.entries(FOOD).map(([k, v]) =>
       `<button role="tab" class="${k}${V.food === k ? ' on' : ''}" aria-selected="${V.food === k}" data-act="food-${k}">${v.label}</button>`).join('')}</div>`;
   if (V.food === 'protein') html += proteinTables() + (items.length ? '<h2 class="p-title">My foods</h2>' : '');
-  else if (!items.length) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
-  for (const [i, f] of items.entries()) {
+  else if (!items.length && !cur.groups) html += `<div class="empty"><span class="hand">${cur.empty}</span><p>Tap + to add one.</p></div>`;
+  const row = (f, i) => {
     const pin = foodPin(f);
-    html += `<button class="food-item" data-food="${f.id}">${pin ? `<span class="f-pin${i % 2 ? ' left' : ''}"><span class="taped"><img src="${esc(pin)}" alt="" loading="lazy"></span></span>` : ''}<span class="f-name">${esc(f.name)}</span>${reads ? (f.sub ? `<small>${esc(f.sub)}</small>` : '') + '<small class="f-more">Tap to read</small>' : f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
+    return `<button class="food-item" data-food="${f.id}">${pin ? `<span class="f-pin${i % 2 ? ' left' : ''}">${foodPicture(pin)}</span>` : ''}<span class="f-name">${esc(f.name)}</span>${reads ? (f.sub ? `<small>${esc(f.sub)}</small>` : '') + '<small class="f-more">Tap to read</small>' : f.note ? `<small>${noteHtml(f.note, f.ink)}</small>` : ''}</button>`;
+  };
+  if (!cur.groups) html += items.map(row).join('');
+  for (const [list, title] of Object.entries(cur.groups || {})) {
+    html += `<h2 class="p-title g-title">${title}</h2>${foodItems(list).map(row).join('') || '<p class="g-empty">Nothing here yet</p>'}`;
   }
   html += `<button class="fab" data-act="add-food" aria-label="${cur.add}">${ICON.plus}</button>`;
   $('#view').innerHTML = html;
@@ -1083,11 +1107,13 @@ function readSheet(f) {
 
 function foodSheet(item) {
   const isNew = !item;
-  const f = { name: '', note: '', list: V.food, ...item };
+  const tab = FOOD[V.food];
+  const f = { name: '', note: '', list: tab.groups ? Object.keys(tab.groups)[0] : V.food, ...item };
   let pin = isNew ? nextFoodPin() : foodPin(f);
   openSheet(`
-    <h2 class="sheet-title">${isNew ? FOOD[f.list].add : 'Edit'}</h2>
-    <label class="field"><span>${FOOD[f.list].field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${FOOD[f.list].example}" autocomplete="off"></label>
+    <h2 class="sheet-title">${isNew ? tab.add : 'Edit'}</h2>
+    ${tab.groups ? `<label class="field"><span>Section</span><select name="list">${Object.entries(tab.groups).map(([k, v]) => `<option value="${k}"${k === f.list ? ' selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}
+    <label class="field"><span>${tab.field || 'Food'}</span><input name="name" value="${esc(f.name)}" placeholder="${tab.example}" autocomplete="off"></label>
     ${f.list === 'gottman' ? `<label class="field"><span>Subtitle (optional)</span><input name="sub" value="${esc(f.sub || '')}" autocomplete="off"></label>` : ''}
     <label class="field"><span>${f.list === 'gottman' ? 'Text' : 'Notes (optional)'}</span>
       <div class="ink-box"><div class="ink-mirror" aria-hidden="true"></div><textarea name="note" rows="7">${esc(f.note)}</textarea></div></label>
@@ -1111,7 +1137,7 @@ function foodSheet(item) {
     bulletNotes(noteIn, $('.bullet-btn', sh), colours.sync);
     const showPin = () => {
       $('.m-pick', sh).hidden = !pin;
-      $('.m-pick', sh).innerHTML = pin ? `<span class="taped"><img src="${esc(pin)}" alt="Section picture"></span>` : '';
+      $('.m-pick', sh).innerHTML = pin ? foodPicture(pin, 'Section picture') : '';
       $('[data-act=pin-next]', sh).textContent = pin ? 'Change picture' : 'Add a picture';
       $('[data-act=pin-next]', sh).hidden = !FOOD_PINS.length;
       $('[data-act=pin-none]', sh).hidden = !pin;
@@ -1122,7 +1148,7 @@ function foodSheet(item) {
       if (act === 'cancel') close();
       if (act === 'pin-next' || act === 'pin-none') { pin = act === 'pin-next' ? nextFoodPin(pin) : ''; showPin(); }
       if (act === 'del' && (f.list !== 'gottman' || confirm(`Delete “${f.name}” and its text? This can’t be undone.`))) {
-        const ready = GOTTMAN.some((g) => g.id === f.id);
+        const ready = READY.some((g) => g.id === f.id);
         S.food = S.food.filter((x) => x.id !== f.id);
         if (ready) { // remembers not to show it again
           const rec = { id: f.id, list: f.list, name: '', note: '', gone: true, createdAt: f.createdAt };
@@ -1136,6 +1162,7 @@ function foodSheet(item) {
         const name = nameIn.value.trim();
         if (!name) { nameIn.classList.add('err'); nameIn.focus(); return; }
         const rec = { ...f, id: f.id || uid(), name, pin, note: noteIn.value.trim(), ink: colours.value(), createdAt: f.createdAt || Date.now() };
+        if (tab.groups) rec.list = $('[name=list]', sh).value;
         if (f.list === 'gottman') rec.sub = $('[name=sub]', sh).value.trim();
         const i = S.food.findIndex((x) => x.id === rec.id);
         if (i < 0) S.food.push(rec); else S.food[i] = rec;
@@ -1303,7 +1330,7 @@ function renderBackup() {
         <li><b>Android:</b> open it in Chrome → tap <b>⋮</b> → <b>Install app</b> (or <b>Add to Home screen</b>).</li>
       </ol>
     </section>`}
-    <p class="foot">Diary · version 30</p>`;
+    <p class="foot">Diary · version 31</p>`;
   showSync();
 }
 
@@ -1451,7 +1478,7 @@ async function onClick(e) {
   if (ds.flip) return flipPortion(el);
   if (ds.mile) return mileSheet(milestones().find((x) => x.id === ds.mile));
   if (ds.food) {
-    const f = foodItems(V.food).find((x) => x.id === ds.food);
+    const f = tabItems().find((x) => x.id === ds.food);
     return f.list === 'gottman' ? readSheet(f) : foodSheet(f);
   }
   if (ds.tbr) return tbrSheet(S.toread.find((x) => x.id === ds.tbr));
@@ -1474,6 +1501,7 @@ async function onClick(e) {
     case 'food-hair': V.food = 'hair'; return renderFood();
     case 'food-skin': V.food = 'skin'; return renderFood();
     case 'food-gottman': V.food = 'gottman'; return renderFood();
+    case 'food-military': V.food = 'military'; return renderFood();
     case 'add-food': return foodSheet(null);
     case 'road-art': V.road = 'art'; return renderRoadmaps();
     case 'road-podcast': V.road = 'podcast'; return renderRoadmaps();

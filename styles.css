@@ -234,6 +234,7 @@ main {
   content: ""; position: absolute; inset: 0; background: #fff;
   -webkit-mask: var(--stamp) 0 0 / 100% 100% no-repeat; mask: var(--stamp) 0 0 / 100% 100% no-repeat;
 }
+.cover.square { display: block; width: 100%; aspect-ratio: 1; --stamp: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20200%20200%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M6.5%200L13.5%200A6.5%206.5%200%200%200%2026.5%200L33.5%200A6.5%206.5%200%200%200%2046.5%200L53.5%200A6.5%206.5%200%200%200%2066.5%200L73.5%200A6.5%206.5%200%200%200%2086.5%200L93.5%200A6.5%206.5%200%200%200%20106.5%200L113.5%200A6.5%206.5%200%200%200%20126.5%200L133.5%200A6.5%206.5%200%200%200%20146.5%200L153.5%200A6.5%206.5%200%200%200%20166.5%200L173.5%200A6.5%206.5%200%200%200%20186.5%200L193.5%200A6.5%206.5%200%200%200%20200%206.5L200%2013.5A6.5%206.5%200%200%200%20200%2026.5L200%2033.5A6.5%206.5%200%200%200%20200%2046.5L200%2053.5A6.5%206.5%200%200%200%20200%2066.5L200%2073.5A6.5%206.5%200%200%200%20200%2086.5L200%2093.5A6.5%206.5%200%200%200%20200%20106.5L200%20113.5A6.5%206.5%200%200%200%20200%20126.5L200%20133.5A6.5%206.5%200%200%200%20200%20146.5L200%20153.5A6.5%206.5%200%200%200%20200%20166.5L200%20173.5A6.5%206.5%200%200%200%20200%20186.5L200%20193.5A6.5%206.5%200%200%200%20193.5%20200L186.5%20200A6.5%206.5%200%200%200%20173.5%20200L166.5%20200A6.5%206.5%200%200%200%20153.5%20200L146.5%20200A6.5%206.5%200%200%200%20133.5%20200L126.5%20200A6.5%206.5%200%200%200%20113.5%20200L106.5%20200A6.5%206.5%200%200%200%2093.5%20200L86.5%20200A6.5%206.5%200%200%200%2073.5%20200L66.5%20200A6.5%206.5%200%200%200%2053.5%20200L46.5%20200A6.5%206.5%200%200%200%2033.5%20200L26.5%20200A6.5%206.5%200%200%200%2013.5%20200L6.5%20200A6.5%206.5%200%200%200%200%20193.5L0%20186.5A6.5%206.5%200%200%200%200%20173.5L0%20166.5A6.5%206.5%200%200%200%200%20153.5L0%20146.5A6.5%206.5%200%200%200%200%20133.5L0%20126.5A6.5%206.5%200%200%200%200%20113.5L0%20106.5A6.5%206.5%200%200%200%200%2093.5L0%2086.5A6.5%206.5%200%200%200%200%2073.5L0%2066.5A6.5%206.5%200%200%200%200%2053.5L0%2046.5A6.5%206.5%200%200%200%200%2033.5L0%2026.5A6.5%206.5%200%200%200%200%2013.5L0%206.5A6.5%206.5%200%200%200%206.5%200Z%27%2F%3E%3C%2Fsvg%3E"); }
 .book .cover { align-self: start; }
 .cover img { position: absolute; inset: 7px; width: calc(100% - 14px); height: calc(100% - 14px); object-fit: cover; display: block; }
 .cover.empty { display: grid; place-items: center; padding: 7px; }
@@ -308,6 +309,7 @@ main {
   width: 100%; border: 0; border-bottom: 1px solid var(--grid); border-radius: 0;
   background: transparent; padding: 8px 2px; font-size: 18px; outline: none;
 }
+.field select { width: 100%; padding: 9px 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; color: inherit; font: inherit; font-size: 20px; }
 .field textarea { resize: vertical; font-family: var(--pen); }
 .field input:focus, .field textarea:focus { border-color: var(--ink); }
 .field input.err, .field textarea.err { border-color: var(--danger); }
@@ -377,9 +379,10 @@ main {
 .food-tabs .hair, .food-tabs .hair.on { color: #8a4bb0; }
 .food-tabs .skin, .food-tabs .skin.on, .food-tabs .art, .food-tabs .art.on { color: #c4560c; }
 .food-tabs .podcast, .food-tabs .podcast.on { color: #1f5f9e; }
-.food-tabs .gottman { grid-column: 1 / -1; }
 .food-tabs .gottman, .food-tabs .gottman.on { color: #1f5f9e; }
 .food-tabs .gottman.on { background: #d3e6f6; box-shadow: inset 0 0 0 2px #7fb0db; }
+.food-tabs .military, .food-tabs .military.on { color: #b8326f; }
+.food-tabs .military.on { background: #f9d9e6; box-shadow: inset 0 0 0 2px #dc86ab; }
 .food-item { display: flow-root; width: 100%; text-align: left; padding: 22px 4px 16px; border-bottom: 1px solid var(--hair); font-size: 20px; overflow-wrap: anywhere; }
 .food-item small { display: block; margin-top: 4px; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
 .food-item .f-more { color: var(--ink-3); text-decoration: underline dotted; text-underline-offset: 4px; }
@@ -403,6 +406,7 @@ img[src="house.jpg"] { padding-top: 14px; background: #fff; } /* room for the ta
 .f-pin { float: right; width: 40%; max-width: 200px; margin: 2px 0 6px 16px; }
 .f-pin.left { float: left; margin: 2px 16px 6px 0; }
 .f-pin img { min-height: 130px; background: var(--paper-2); }
+.f-pin .cover img { min-height: 0; }
 .n-line { display: block; }
 .n-line.bullet { padding-left: .9em; text-indent: -.9em; }
 .note-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
@@ -424,6 +428,8 @@ img[src="house.jpg"] { padding-top: 14px; background: #fff; } /* room for the ta
 @supports (-webkit-touch-callout: none) { .ink-mirror { padding-left: 5px; padding-right: 5px; } }
 
 .p-title { font-weight: 400; font-size: 25px; line-height: 1.3; margin: 26px 0 10px; }
+.g-title { font-size: 31px; margin: 30px 0 4px; color: #b8326f; }
+.g-empty { color: var(--ink-3); }
 .p-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 17px; }
 .p-table th { font-weight: 400; font-size: 14px; color: var(--ink-3); text-align: left; border-bottom: 1px solid var(--grid); padding: 4px 2px; }
 .p-table td { border-bottom: 1px solid var(--hair); padding: 6px 2px; vertical-align: middle; line-height: 1.25; }
